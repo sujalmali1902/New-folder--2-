@@ -1,7 +1,12 @@
 import io
+import json
 import math
+import os
+import urllib.error
+import urllib.parse
+import urllib.request
 import warnings
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Dict, List, Optional, Any
 
 import numpy as np
@@ -25,7 +30,13 @@ STATE: Dict[str, Any] = {
     "df": None,
     "cleaning_report": None,
     "source_name": None,
+    "arrival_data_available": True,
 }
+
+DATA_GOV_RESOURCE_URL = "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070"
+DATA_GOV_PAGE_SIZE = 1000
+DATA_GOV_MAX_RECORDS = 200000
+MAX_MARKETS_PER_ANALYSIS = 100
 
 # Realistic default assumptions for Karnataka regional mandis (auto-extends for unseen markets)
 PRESET_MARKET_META = {
@@ -92,10 +103,17 @@ def build_realistic_dataset(dirty: bool = False) -> pd.DataFrame:
         prices = np.maximum(400, prices)
 
         for i, d in enumerate(dates):
+            district = {
+                "Hubballi": "Dharwad",
+                "Belagavi": "Belagavi",
+                "Bengaluru": "Bengaluru Urban",
+            }[market]
             rows.append({
                 "date": d.strftime("%Y-%m-%d"),
                 "commodity": crop,
                 "market": market,
+                "state": "Karnataka",
+                "district": district,
                 "modal_price": round(float(prices[i]), 2),
                 "arrival_qty": round(float(arrivals[i]), 2),
                 "price_unit": "INR/Quintal",
@@ -147,6 +165,8 @@ def clean_and_normalize_csv(raw_df: pd.DataFrame) -> tuple[pd.DataFrame, Dict[st
         "date": ["date", "arrival_date", "reported_date", "price_date", "timestamp"],
         "commodity": ["commodity", "crop", "item", "product", "variety"],
         "market": ["market", "mandi", "market_name", "location", "apmc", "district"],
+        "state": ["state", "state_name"],
+        "district": ["district", "district_name"],
         "modal_price": ["modal_price", "price", "modal_rs_qtl", "price_per_quintal", "avg_price"],
         "arrival_qty": ["arrival_qty", "arrivals", "arrival_quantity", "quantity", "volume", "qty"],
         "price_unit": ["price_unit", "p_unit"],
@@ -163,7 +183,10 @@ def clean_and_normalize_csv(raw_df: pd.DataFrame) -> tuple[pd.DataFrame, Dict[st
                     break
     df = df.rename(columns=rename_dict)
 
-    required = ["date", "commodity", "market", "modal_price", "arrival_qty"]
+    arrival_data_available = "arrival_qty" in df.columns or any(
+        alias in df.columns for alias in alias_map["arrival_qty"]
+    )
+    required = ["date", "commodity", "market", "modal_price"]
     missing_cols = [c for c in required if c not in df.columns]
     if missing_cols:
         raise HTTPException(
@@ -174,6 +197,14 @@ def clean_and_normalize_csv(raw_df: pd.DataFrame) -> tuple[pd.DataFrame, Dict[st
     # Clean text fields
     df["commodity"] = df["commodity"].astype(str).str.strip().str.title()
     df["market"] = df["market"].astype(str).str.strip().str.title()
+    for location_field in ("state", "district"):
+        if location_field not in df.columns:
+            df[location_field] = ""
+        df[location_field] = df[location_field].fillna("").astype(str).str.strip().str.title()
+    if not arrival_data_available:
+        # A neutral feature keeps price-only feeds usable by the forecasters.
+        # Arrival-based alerts are disabled unless the source contains real volumes.
+        df["arrival_qty"] = 1.0
 
     # Parse mixed dates safely
     df["date"] = pd.to_datetime(df["date"], format="mixed", dayfirst=True, errors="coerce")
@@ -210,21 +241,24 @@ def clean_and_normalize_csv(raw_df: pd.DataFrame) -> tuple[pd.DataFrame, Dict[st
         df.loc[mask_q_ton, "arrival_qty"] = df.loc[mask_q_ton, "arrival_qty"] * 10.0
 
     # Aggregate duplicates on same (commodity, market, date)
-    duplicates_merged = int(df.duplicated(subset=["commodity", "market", "date"]).sum())
-    df = df.groupby(["commodity", "market", "date"], as_index=False).agg({
+    group_fields = ["commodity", "market", "state", "district", "date"]
+    duplicates_merged = int(df.duplicated(subset=group_fields).sum())
+    df = df.groupby(group_fields, as_index=False).agg({
         "modal_price": "mean",
         "arrival_qty": "sum",
         "rainfall_mm": "mean",
     })
 
-    # Reindex daily calendar per (commodity, market) to fill missing dates + impute + handle outliers
+    # Reindex each location's daily calendar to fill gaps without merging same-named mandis.
     cleaned_frames = []
     missing_dates_filled = 0
     missing_prices_imputed = 0
     missing_arrivals_imputed = 0
     outliers_winsorized = 0
 
-    for (crop, mkt), grp in df.groupby(["commodity", "market"]):
+    for (crop, mkt, state, district), grp in df.groupby(
+        ["commodity", "market", "state", "district"]
+    ):
         grp = grp.sort_values("date").set_index("date")
         full_idx = pd.date_range(grp.index.min(), grp.index.max(), freq="D")
         missing_dates_filled += max(0, len(full_idx) - len(grp))
@@ -232,6 +266,8 @@ def clean_and_normalize_csv(raw_df: pd.DataFrame) -> tuple[pd.DataFrame, Dict[st
         grp.index.name = "date"
         grp["commodity"] = crop
         grp["market"] = mkt
+        grp["state"] = state
+        grp["district"] = district
 
         # Count missing before imputation
         missing_prices_imputed += int(grp["modal_price"].isna().sum())
@@ -270,8 +306,10 @@ def clean_and_normalize_csv(raw_df: pd.DataFrame) -> tuple[pd.DataFrame, Dict[st
         "units_converted": units_converted,
         "standardized_price_unit": "INR/Quintal",
         "standardized_qty_unit": "Quintals",
+        "arrival_data_available": arrival_data_available,
         "date_range": f"{clean_df['date'].min().strftime('%Y-%m-%d')} to {clean_df['date'].max().strftime('%Y-%m-%d')}",
     }
+    clean_df.attrs["arrival_data_available"] = arrival_data_available
     return clean_df, report
 
 
@@ -466,6 +504,8 @@ class MarketConfig(BaseModel):
 
 class AnalyzeRequest(BaseModel):
     commodity: str
+    state: Optional[str] = None
+    district: Optional[str] = None
     horizon: int = 7
     model_choice: str = "auto"
     batch_qty_qtl: float = 100.0
@@ -478,9 +518,34 @@ class AnalyzeRequest(BaseModel):
 def extract_metadata(df: pd.DataFrame) -> Dict[str, Any]:
     crops = sorted(df["commodity"].unique().tolist())
     markets = sorted(df["market"].unique().tolist())
+    states = sorted(value for value in df["state"].dropna().unique().tolist() if value)
+    districts_by_state = {
+        state: sorted(
+            value for value in df.loc[df["state"] == state, "district"].dropna().unique().tolist()
+            if value
+        )
+        for state in states
+    }
+    history = (
+        df.groupby(["commodity", "state", "district", "market"])["date"]
+        .nunique()
+        .reset_index(name="days")
+    )
+    viable = history[history["days"] >= 5].groupby(
+        ["commodity", "state", "district"]
+    ).size()
+    default_selection = None
+    if not viable.empty:
+        commodity, state, district = viable.sort_values(ascending=False).index[0]
+        default_selection = {
+            "commodity": commodity,
+            "state": state,
+            "district": district,
+        }
     defaults = {}
+    has_arrivals = bool(df.attrs.get("arrival_data_available", True))
     for m in markets:
-        if m in PRESET_MARKET_META:
+        if has_arrivals and m in PRESET_MARKET_META:
             defaults[m] = PRESET_MARKET_META[m]
         else:
             avg_arr = float(df[df["market"] == m]["arrival_qty"].mean())
@@ -489,7 +554,100 @@ def extract_metadata(df: pd.DataFrame) -> Dict[str, Any]:
                 "storage_capacity_qtl": round(avg_arr * 4.2, 0),
                 "transport_cost_per_qtl": 140.0,
             }
-    return {"commodities": crops, "markets": markets, "default_market_configs": defaults}
+    return {
+        "commodities": crops,
+        "markets": markets,
+        "states": states,
+        "districts_by_state": districts_by_state,
+        "default_selection": default_selection,
+        "arrival_data_available": has_arrivals,
+        "default_market_configs": defaults,
+    }
+
+
+def qualify_market_labels(df: pd.DataFrame) -> pd.DataFrame:
+    if not df["state"].ne("").any() or not df["district"].ne("").any():
+        return df
+    labeled_df = df.copy()
+    labeled_df["market"] = labeled_df.apply(
+        lambda row: " / ".join(
+            part for part in [row["state"], row["district"], row["market"]] if part
+        ),
+        axis=1,
+    )
+    labeled_df.attrs["arrival_data_available"] = df.attrs.get("arrival_data_available", True)
+    return labeled_df
+
+
+def fetch_official_mandi_records(api_key: str) -> List[Dict[str, Any]]:
+    records: List[Dict[str, Any]] = []
+    offset = 0
+    total_records: Optional[int] = None
+
+    while offset < DATA_GOV_MAX_RECORDS:
+        query = urllib.parse.urlencode({
+            "api-key": api_key,
+            "format": "json",
+            "limit": DATA_GOV_PAGE_SIZE,
+            "offset": offset,
+        })
+        request = urllib.request.Request(
+            f"{DATA_GOV_RESOURCE_URL}?{query}",
+            headers={"Accept": "application/json", "User-Agent": "MandiPulse/1.0"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode("utf-8", errors="replace")[:500]
+            raise HTTPException(
+                status_code=502,
+                detail=f"Official mandi API returned HTTP {error.code}: {detail}",
+            ) from error
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Could not retrieve official mandi prices: {error}",
+            ) from error
+
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=502, detail="Official mandi API returned an invalid response.")
+        page = payload.get("records")
+        if not isinstance(page, list):
+            raise HTTPException(status_code=502, detail="Official mandi API response has no records list.")
+        if total_records is None:
+            try:
+                total_records = int(payload.get("total", 0))
+            except (TypeError, ValueError):
+                total_records = 0
+        records.extend(record for record in page if isinstance(record, dict))
+        if not page or (total_records > 0 and len(records) >= total_records):
+            break
+        if len(page) < DATA_GOV_PAGE_SIZE and total_records <= 0:
+            break
+        offset += len(page)
+
+    if offset >= DATA_GOV_MAX_RECORDS and (
+        total_records <= 0 or total_records > len(records)
+    ):
+        raise HTTPException(
+            status_code=413,
+            detail=(
+                f"Official feed exceeds or cannot be confirmed within the "
+                f"{DATA_GOV_MAX_RECORDS:,} record safety limit; refusing a partial import."
+            ),
+        )
+    if total_records > 0 and len(records) < total_records:
+        raise HTTPException(
+            status_code=502,
+            detail=(
+                f"Official feed returned {len(records)} of {total_records} records; "
+                "refusing to load incomplete mandi coverage."
+            ),
+        )
+    if not records:
+        raise HTTPException(status_code=502, detail="Official mandi API returned no market records.")
+    return records
 
 
 @app.get("/")
@@ -504,8 +662,45 @@ def load_demo():
     STATE["df"] = clean_df
     STATE["cleaning_report"] = report
     STATE["source_name"] = "Karnataka_AgriMandi_180d_Demo.csv"
+    STATE["arrival_data_available"] = report["arrival_data_available"]
     meta = extract_metadata(clean_df)
     return {"source_name": STATE["source_name"], "cleaning_report": report, **meta}
+
+
+@app.get("/api/official-data")
+def load_official_data():
+    api_key = os.getenv("MANDIPULSE_DATA_GOV_API_KEY", "").strip()
+    if not api_key:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Official data.gov.in access needs an API key. Set the "
+                "MANDIPULSE_DATA_GOV_API_KEY environment variable, then refresh."
+            ),
+        )
+
+    raw_df = pd.DataFrame(fetch_official_mandi_records(api_key))
+    clean_df, report = clean_and_normalize_csv(raw_df)
+    if not {"state", "district"}.issubset(clean_df.columns):
+        raise HTTPException(
+            status_code=502,
+            detail="Official feed is missing State or District fields; no data was loaded.",
+        )
+    if clean_df["state"].eq("").all() or clean_df["district"].eq("").all():
+        raise HTTPException(
+            status_code=502,
+            detail="Official feed contains no state or district values; no data was loaded.",
+        )
+    clean_df = qualify_market_labels(clean_df)
+    STATE["df"] = clean_df
+    STATE["cleaning_report"] = report
+    STATE["source_name"] = "data.gov.in AGMARKNET daily prices"
+    STATE["arrival_data_available"] = report["arrival_data_available"]
+    return {
+        "source_name": STATE["source_name"],
+        "cleaning_report": report,
+        **extract_metadata(clean_df),
+    }
 
 
 @app.get("/api/download-dirty-sample")
@@ -532,9 +727,11 @@ async def upload_csv(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail=f"Could not parse CSV: {str(e)}")
 
     clean_df, report = clean_and_normalize_csv(raw_df)
+    clean_df = qualify_market_labels(clean_df)
     STATE["df"] = clean_df
     STATE["cleaning_report"] = report
     STATE["source_name"] = file.filename
+    STATE["arrival_data_available"] = report["arrival_data_available"]
     meta = extract_metadata(clean_df)
     return {"source_name": file.filename, "cleaning_report": report, **meta}
 
@@ -546,10 +743,36 @@ def analyze_market(req: AnalyzeRequest):
 
     df: pd.DataFrame = STATE["df"]
     crop_df = df[df["commodity"] == req.commodity].copy()
+    if req.state:
+        crop_df = crop_df[crop_df["state"].str.casefold() == req.state.casefold()]
+    if req.district:
+        crop_df = crop_df[crop_df["district"].str.casefold() == req.district.casefold()]
     if crop_df.empty:
-        raise HTTPException(status_code=404, detail=f"No data found for commodity '{req.commodity}'.")
+        raise HTTPException(
+            status_code=404,
+            detail=f"No data found for {req.commodity} in the selected state/district.",
+        )
 
     markets = sorted(crop_df["market"].unique().tolist())
+    available_markets = []
+    for market in markets:
+        market_df = crop_df[crop_df["market"] == market]
+        if market_df["date"].nunique() >= 5:
+            available_markets.append(market)
+    if not available_markets:
+        raise HTTPException(
+            status_code=422,
+            detail="Not enough dated price history in this selection to generate a forecast. Choose another district or upload more historical records.",
+        )
+    if len(available_markets) > MAX_MARKETS_PER_ANALYSIS:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"This selection contains {len(available_markets)} mandis. "
+                "Choose a district to keep the forecast responsive."
+            ),
+        )
+    markets = available_markets
     horizon = max(3, min(30, req.horizon))
 
     # What-If Elasticity Calculation
@@ -581,6 +804,12 @@ def analyze_market(req: AnalyzeRequest):
                 "storage_capacity_qtl": fc["baseline_daily_arrival"] * 4.2,
                 "transport_cost_per_qtl": 140.0,
             })
+            if not STATE["arrival_data_available"]:
+                meta = {
+                    "demand_qtl": fc["baseline_daily_arrival"] * 0.98,
+                    "storage_capacity_qtl": fc["baseline_daily_arrival"] * 4.2,
+                    "transport_cost_per_qtl": 140.0,
+                }
             demand_qtl = meta["demand_qtl"]
             storage_cap = meta["storage_capacity_qtl"]
             transport_qtl = meta["transport_cost_per_qtl"]
@@ -602,7 +831,11 @@ def analyze_market(req: AnalyzeRequest):
         storage_util_pct = (proj_stock / storage_cap) * 100.0
         sd_ratio = proj_arrival / eff_demand
 
-        if storage_util_pct >= 95.0 or sd_ratio >= 1.25:
+        if not STATE["arrival_data_available"]:
+            status = "ARRIVAL VOLUME DATA UNAVAILABLE"
+            severity = "ok"
+            spoilage_pct = 0.015
+        elif storage_util_pct >= 95.0 or sd_ratio >= 1.25:
             status = "EXCESS SUPPLY (Crash & Wastage Risk)"
             severity = "danger"
             spoilage_pct = 0.055 + max(0.0, (req.rainfall_anomaly_mm / 100.0) * 0.02)
@@ -636,12 +869,12 @@ def analyze_market(req: AnalyzeRequest):
         mismatch = {
             "status": status,
             "severity": severity,
-            "proj_daily_arrival_qtl": round(proj_arrival, 1),
-            "eff_daily_demand_qtl": round(eff_demand, 1),
-            "sd_ratio": round(sd_ratio, 2),
-            "storage_utilization_pct": round(min(150.0, storage_util_pct), 1),
-            "storage_capacity_qtl": round(storage_cap, 0),
-            "wastage_risk_pct": round(spoilage_pct * 100.0, 1),
+            "proj_daily_arrival_qtl": round(proj_arrival, 1) if STATE["arrival_data_available"] else None,
+            "eff_daily_demand_qtl": round(eff_demand, 1) if STATE["arrival_data_available"] else None,
+            "sd_ratio": round(sd_ratio, 2) if STATE["arrival_data_available"] else None,
+            "storage_utilization_pct": round(min(150.0, storage_util_pct), 1) if STATE["arrival_data_available"] else None,
+            "storage_capacity_qtl": round(storage_cap, 0) if STATE["arrival_data_available"] else None,
+            "wastage_risk_pct": round(spoilage_pct * 100.0, 1) if STATE["arrival_data_available"] else None,
         }
 
         market_results[mkt] = {
@@ -699,14 +932,21 @@ def analyze_market(req: AnalyzeRequest):
     best = market_rankings[0]
     runner_up = market_rankings[1] if len(market_rankings) > 1 else best
     advantage = round(best["net_revenue"] - runner_up["net_revenue"], 0)
+    best_market_forecast = market_results[best["market"]]
+    best_day_index = int(np.argmax(best_market_forecast["simulated_prices"]))
 
     return {
         "commodity": req.commodity,
+        "state": req.state,
+        "district": req.district,
         "horizon": horizon,
+        "arrival_data_available": STATE["arrival_data_available"],
         "batch_qty_qtl": req.batch_qty_qtl,
         "elasticity_multiplier": round(elasticity_multiplier, 3),
         "avg_skill_vs_naive_pct": round(avg_skill, 1),
         "recommended_market": best["market"],
+        "recommended_sell_date": best_market_forecast["forecast_dates"][best_day_index],
+        "recommended_sell_price": best_market_forecast["simulated_prices"][best_day_index],
         "advantage_over_second_inr": advantage,
         "market_results": market_results,
         "market_rankings": market_rankings,
