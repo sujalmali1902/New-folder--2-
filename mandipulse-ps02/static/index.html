@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MandiPulse AI — Agricultural Supply-Demand & Price Volatility Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; }
+    .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.75rem; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
+    input[type="range"] { accent-color: #059669; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Command Header -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-400 font-bold text-lg">
+          MP
+        </div>
+        <div>
+          <h1 class="font-bold text-lg tracking-tight leading-tight">
+            MandiPulse AI <span class="text-xs font-medium bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded ml-1">PS02 • HACKIGNITE 1.0</span>
+          </h1>
+          <p class="text-xs text-slate-400">Predictive Crop Price Volatility, Mismatch Detection & Net-Revenue Optimizer</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="sourceBadge" class="text-xs bg-slate-800 text-slate-300 px-2.5 py-1.5 rounded-md border border-slate-700">
+          Dataset: Loading...
+        </span>
+        <button onclick="loadDemo()" class="text-xs bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-md border border-slate-600 transition">
+          Reset 180d Demo
+        </button>
+        <a href="/api/download-dirty-sample" class="text-xs bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 px-3 py-1.5 rounded-md border border-amber-500/40 transition">
+          Download Messy Test CSV
+        </a>
+        <label class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-3 py-1.5 rounded-md cursor-pointer transition">
+          Upload Mandi CSV
+          <input id="csvInput" type="file" accept=".csv" class="hidden" onchange="uploadCSV(event)" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto w-full px-4 py-5 space-y-5 flex-1">
+
+    <!-- Error / Status Banner -->
+    <div id="alertBanner" class="hidden p-3 rounded-lg border text-sm"></div>
+
+    <!-- Data Cleaning & Normalization Audit Strip -->
+    <section class="card p-4 bg-gradient-to-r from-slate-50 to-emerald-50/40">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Data Ingestion, Unit Standardization & Cleaning Audit</h2>
+        </div>
+        <span id="dateRangeLabel" class="text-xs text-slate-500 font-mono"></span>
+      </div>
+      <div id="cleaningStats" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-xs"></div>
+    </section>
+
+    <!-- Primary Controls + KPI Strip -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Control Panel -->
+      <div class="card p-4 lg:col-span-4 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+          <h2 class="font-bold text-sm text-slate-800">Market & What-If Simulator</h2>
+          <button onclick="resetSimulators()" class="text-xs text-emerald-700 hover:underline font-medium">Reset Shocks</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Commodity</label>
+            <select id="commoditySelect" onchange="runAnalysis()" class="w-full text-sm border border-slate-300 rounded-md px-2.5 py-1.5 bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Forecast Horizon</label>
+            <select id="horizonSelect" onchange="runAnalysis()" class="w-full text-sm border border-slate-300 rounded-md px-2.5 py-1.5 bg-white">
+              <option value="7" selected>7 Days Ahead</option>
+              <option value="14">14 Days Ahead</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Forecasting Model</label>
+            <select id="modelSelect" onchange="runAnalysis()" class="w-full text-sm border border-slate-300 rounded-md px-2.5 py-1.5 bg-white">
+              <option value="auto" selected>Auto-Select Best (RMSE)</option>
+              <option value="ridge">Ridge ML (Lag+Weather)</option>
+              <option value="holtwinters">Holt-Winters ETS</option>
+              <option value="moving_avg">7-Day Moving Avg</option>
+              <option value="naive">Naive Baseline</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Farmer Batch (Quintals)</label>
+            <input id="batchQty" type="number" value="100" min="1" step="10" onchange="runAnalysis()" class="w-full text-sm border border-slate-300 rounded-md px-2.5 py-1.5" />
+          </div>
+        </div>
+
+        <!-- Scenario Sliders -->
+        <div class="space-y-3 pt-2 border-t border-slate-100">
+          <div>
+            <div class="flex justify-between text-xs font-medium mb-1">
+              <span>Crop Arrival Shock</span>
+              <span id="arrivalShockVal" class="font-bold text-slate-800">0%</span>
+            </div>
+            <input id="arrivalShock" type="range" min="-40" max="60" step="5" value="0" oninput="updateSliderLabels()" onchange="runAnalysis()" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs font-medium mb-1">
+              <span>Regional Demand Shift</span>
+              <span id="demandShiftVal" class="font-bold text-slate-800">0%</span>
+            </div>
+            <input id="demandShift" type="range" min="-40" max="60" step="5" value="0" oninput="updateSliderLabels()" onchange="runAnalysis()" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs font-medium mb-1">
+              <span>Weather / Rainfall Anomaly</span>
+              <span id="rainVal" class="font-bold text-slate-800">0 mm</span>
+            </div>
+            <input id="rainAnomaly" type="range" min="-50" max="150" step="10" value="0" oninput="updateSliderLabels()" onchange="runAnalysis()" class="w-full" />
+          </div>
+        </div>
+
+        <!-- Quick Hackathon Scenario Buttons -->
+        <div class="pt-2 border-t border-slate-100">
+          <p class="text-[11px] font-semibold uppercase text-slate-500 mb-1.5">One-Click Stress Tests</p>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="applyPreset(30, 0, 0)" class="text-xs bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2 py-1 rounded">
+              +30% Arrival Glut
+            </button>
+            <button onclick="applyPreset(0, 20, 0)" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-1 rounded">
+              +20% Demand Surge
+            </button>
+            <button onclick="applyPreset(-15, 10, 90)" class="text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-2 py-1 rounded">
+              Heavy Rain Disruption
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPIs + Forecast Chart -->
+      <div class="lg:col-span-8 space-y-4">
+        <!-- 3 Hero KPIs -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="card p-3.5 border-l-4 border-l-emerald-500">
+            <div class="text-xs text-slate-500 font-medium">Recommended Best Market</div>
+            <div id="kpiBestMarket" class="text-xl font-extrabold text-emerald-700 mt-0.5">—</div>
+            <div id="kpiAdvantage" class="text-xs text-slate-600 mt-1">Calculating net revenue...</div>
+          </div>
+          <div class="card p-3.5 border-l-4 border-l-blue-500">
+            <div class="text-xs text-slate-500 font-medium">Model Skill vs. Naive Baseline</div>
+            <div id="kpiSkill" class="text-xl font-extrabold text-blue-700 mt-0.5">—</div>
+            <div class="text-xs text-slate-600 mt-1">RMSE improvement on held-out dates</div>
+          </div>
+          <div class="card p-3.5 border-l-4 border-l-amber-500">
+            <div class="text-xs text-slate-500 font-medium">Supply-Demand Alerts</div>
+            <div id="kpiAlerts" class="text-xl font-extrabold text-amber-700 mt-0.5">—</div>
+            <div id="kpiAlertSub" class="text-xs text-slate-600 mt-1">Scanning regional mandis...</div>
+          </div>
+        </div>
+
+        <!-- Observed vs Forecasted Chart -->
+        <div class="card p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="font-bold text-sm text-slate-800">Observed Historical vs. Modeled Price Forecast (₹/Quintal)</h3>
+              <p class="text-xs text-slate-500">Solid = Observed Mandi History • Dashed = Forecast & Simulated What-If • Shaded = 90% Prediction Interval</p>
+            </div>
+            <div id="marketChartTabs" class="flex flex-wrap gap-1"></div>
+          </div>
+          <div class="h-72 relative">
+            <canvas id="priceChart"></canvas>
+          </div>
+          <div id="uncertaintyNote" class="mt-3 text-[11px] bg-slate-50 border border-slate-200 rounded p-2 text-slate-600"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Supply-Demand Mismatch Cards + Editable Market Parameters -->
+    <section class="card p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="font-bold text-sm text-slate-800">Regional Supply-Demand Mismatch & Storage Risk Monitor</h2>
+          <p class="text-xs text-slate-500">Adjust local demand, storage capacity, or transport cost per quintal to test unseen constraints.</p>
+        </div>
+      </div>
+      <div id="mismatchGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- Net Revenue Comparison + Model Backtest Leaderboard -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Net Revenue Table & Bar Chart -->
+      <div class="card p-4 lg:col-span-7 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="font-bold text-sm text-slate-800">Net-Revenue Market Comparison (After Transport & Spoilage)</h2>
+        </div>
+        <div id="recommendationReason" class="text-xs bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-md p-2.5 font-medium"></div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 uppercase">
+                <th class="py-2 pr-2">Rank / Mandi</th>
+                <th class="py-2 px-2">Proj. Price</th>
+                <th class="py-2 px-2">Gross Rev.</th>
+                <th class="py-2 px-2">Transport</th>
+                <th class="py-2 px-2">Spoilage</th>
+                <th class="py-2 pl-2 text-right">Net Revenue</th>
+              </tr>
+            </thead>
+            <tbody id="rankingTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+        <div class="h-44 pt-2">
+          <canvas id="revenueChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Held-Out Backtest Leaderboard + Redistribution Planner -->
+      <div class="lg:col-span-5 space-y-4">
+        <div class="card p-4">
+          <h2 class="font-bold text-sm text-slate-800 mb-1">Held-Out Backtest vs. Naive Baseline</h2>
+          <p id="backtestSub" class="text-xs text-slate-500 mb-3"></p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500 uppercase">
+                  <th class="py-1.5">Model</th>
+                  <th class="py-1.5">MAE</th>
+                  <th class="py-1.5">RMSE</th>
+                  <th class="py-1.5">MAPE</th>
+                  <th class="py-1.5 text-right">vs Naive</th>
+                </tr>
+              </thead>
+              <tbody id="leaderboardBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Bonus: Cost-Constrained Redistribution Planner -->
+        <div class="card p-4">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="font-bold text-sm text-slate-800">Surplus-to-Deficit Redistribution Planner</h2>
+            <span class="text-[10px] font-bold uppercase bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded border border-indigo-200">Bonus Optimizer</span>
+          </div>
+          <div id="redistributionList" class="space-y-2 text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    let META = { commodities: [], markets: [], default_market_configs: {} };
+    let MARKET_CONFIGS = {};
+    let LAST_ANALYSIS = null;
+    let ACTIVE_CHART_MARKET = null;
+    let priceChartInstance = null;
+    let revenueChartInstance = null;
+
+    // Custom Chart.js vertical divider plugin marking Forecast Start
+    const forecastDividerPlugin = {
+      id: 'forecastDivider',
+      afterDraw(chart) {
+        const idx = chart.config._forecastStartIndex;
+        if (idx === undefined || idx === null) return;
+        const xAxis = chart.scales.x;
+        const yAxis = chart.scales.y;
+        const x = xAxis.getPixelForValue(idx);
+        const ctx = chart.ctx;
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#64748b';
+        ctx.moveTo(x, yAxis.top);
+        ctx.lineTo(x, yAxis.bottom);
+        ctx.stroke();
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 10px Inter, sans-serif';
+        ctx.fillText('FORECAST START →', x + 6, yAxis.top + 12);
+        ctx.restore();
+      }
+    };
+    Chart.register(forecastDividerPlugin);
+
+    function showBanner(msg, isError = false) {
+      const el = document.getElementById('alertBanner');
+      el.textContent = msg;
+      el.className = isError
+        ? 'p-3 rounded-lg border text-sm bg-rose-50 border-rose-200 text-rose-800'
+        : 'p-3 rounded-lg border text-sm bg-emerald-50 border-emerald-200 text-emerald-800';
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 5000);
+    }
+
+    function updateSliderLabels() {
+      const a = document.getElementById('arrivalShock').value;
+      const d = document.getElementById('demandShift').value;
+      const r = document.getElementById('rainAnomaly').value;
+      document.getElementById('arrivalShockVal').textContent = (a > 0 ? '+' : '') + a + '%';
+      document.getElementById('demandShiftVal').textContent = (d > 0 ? '+' : '') + d + '%';
+      document.getElementById('rainVal').textContent = (r > 0 ? '+' : '') + r + ' mm';
+    }
+
+    function applyPreset(arr, dem, rain) {
+      document.getElementById('arrivalShock').value = arr;
+      document.getElementById('demandShift').value = dem;
+      document.getElementById('rainAnomaly').value = rain;
+      updateSliderLabels();
+      runAnalysis();
+    }
+
+    function resetSimulators() {
+      applyPreset(0, 0, 0);
+    }
+
+    function renderCleaningReport(sourceName, r) {
+      document.getElementById('sourceBadge').textContent = `Dataset: ${sourceName}`;
+      document.getElementById('dateRangeLabel').textContent = `Window: ${r.date_range}`;
+      const totalUnitsConverted = Object.values(r.units_converted).reduce((a, b) => a + b, 0);
+      const items = [
+        ['Raw Rows', r.raw_rows],
+        ['Cleaned Rows', r.cleaned_rows],
+        ['Dates Imputed', r.missing_dates_filled],
+        ['Prices Imputed', r.missing_prices_imputed],
+        ['Arrivals Imputed', r.missing_arrivals_imputed],
+        ['Units Normalized', totalUnitsConverted],
+        ['Outliers Capped', r.outliers_winsorized],
+      ];
+      document.getElementById('cleaningStats').innerHTML = items.map(([k, v]) => `
+        <div class="bg-white border border-slate-200 rounded px-2.5 py-1.5">
+          <div class="text-[10px] text-slate-500 uppercase">${k}</div>
+          <div class="font-bold text-slate-800 text-sm">${v}</div>
+        </div>
+      `).join('');
+    }
+
+    function initFromDataset(data) {
+      META = data;
+      MARKET_CONFIGS = JSON.parse(JSON.stringify(data.default_market_configs));
+      const sel = document.getElementById('commoditySelect');
+      sel.innerHTML = data.commodities.map(c => `<option value="${c}">${c}</option>`).join('');
+      ACTIVE_CHART_MARKET = data.markets[0];
+      renderCleaningReport(data.source_name, data.cleaning_report);
+      runAnalysis();
+    }
+
+    async function loadDemo() {
+      try {
+        const res = await fetch('/api/demo');
+        const data = await res.json();
+        initFromDataset(data);
+      } catch (e) {
+        showBanner('Failed to load demo dataset.', true);
+      }
+    }
+
+    async function uploadCSV(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const res = await fetch('/api/upload', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Upload failed');
+        initFromDataset(data);
+        showBanner(`Ingested & normalized "${file.name}" (${data.cleaning_report.cleaned_rows} daily records).`);
+      } catch (e) {
+        showBanner(e.message, true);
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    function updateMarketConfig(mkt, field, val) {
+      MARKET_CONFIGS[mkt][field] = parseFloat(val) || 0;
+      runAnalysis();
+    }
+
+    async function runAnalysis() {
+      if (!META.commodities.length) return;
+      const payload = {
+        commodity: document.getElementById('commoditySelect').value,
+        horizon: parseInt(document.getElementById('horizonSelect').value),
+        model_choice: document.getElementById('modelSelect').value,
+        batch_qty_qtl: parseFloat(document.getElementById('batchQty').value) || 100,
+        arrival_shock_pct: parseFloat(document.getElementById('arrivalShock').value),
+        demand_shift_pct: parseFloat(document.getElementById('demandShift').value),
+        rainfall_anomaly_mm: parseFloat(document.getElementById('rainAnomaly').value),
+        market_configs: MARKET_CONFIGS,
+      };
+
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showBanner(data.detail || 'Analysis error', true);
+        return;
+      }
+      LAST_ANALYSIS = data;
+      if (!ACTIVE_CHART_MARKET || !data.market_results[ACTIVE_CHART_MARKET]) {
+        ACTIVE_CHART_MARKET = Object.keys(data.market_results)[0];
+      }
+      renderDashboard(data);
+    }
+
+    function renderDashboard(data) {
+      // Hero KPIs
+      document.getElementById('kpiBestMarket').textContent = data.recommended_market;
+      document.getElementById('kpiAdvantage').textContent = `+₹${data.advantage_over_second_inr.toLocaleString('en-IN')} net gain vs #2 market`;
+      const sk = data.avg_skill_vs_naive_pct;
+      document.getElementById('kpiSkill').textContent = (sk >= 0 ? '+' : '') + sk.toFixed(1) + '%';
+
+      const alerts = Object.entries(data.market_results).filter(([, v]) => v.mismatch.severity !== 'ok');
+      document.getElementById('kpiAlerts').textContent = `${alerts.length} / ${Object.keys(data.market_results).length} Markets`;
+      document.getElementById('kpiAlertSub').textContent = alerts.length
+        ? alerts.map(([m, v]) => `${m}: ${v.mismatch.status.split('(')[0].trim()}`).join(' • ')
+        : 'All regional mandis balanced';
+
+      // Market Tabs
+      const tabs = document.getElementById('marketChartTabs');
+      tabs.innerHTML = Object.keys(data.market_results).map(mkt => `
+        <button onclick="switchChartMarket('${mkt}')" class="text-xs px-2.5 py-1 rounded-md font-medium border transition ${
+          mkt === ACTIVE_CHART_MARKET
+            ? 'bg-slate-900 text-white border-slate-900'
+            : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+        }">${mkt}</button>
+      `).join('');
+
+      document.getElementById('uncertaintyNote').textContent = 'Explainability & Uncertainty: ' + data.explainability.uncertainty_note;
+      document.getElementById('recommendationReason').textContent = data.explainability.recommendation_reason;
+
+      renderPriceChart(data);
+      renderMismatchCards(data);
+      renderRankingsAndRevChart(data);
+      renderLeaderboard(data);
+      renderRedistribution(data);
+    }
+
+    function switchChartMarket(mkt) {
+      ACTIVE_CHART_MARKET = mkt;
+      renderDashboard(LAST_ANALYSIS);
+    }
+
+    function renderPriceChart(data) {
+      const m = data.market_results[ACTIVE_CHART_MARKET];
+      const obsLen = m.observed_dates.length;
+      const fcLen = m.forecast_dates.length;
+      const labels = [...m.observed_dates, ...m.forecast_dates];
+
+      const obsSeries = [...m.observed_prices, ...Array(fcLen).fill(null)];
+      const anchor = m.observed_prices[obsLen - 1];
+      const fcSeries = [...Array(obsLen - 1).fill(null), anchor, ...m.forecast_prices];
+      const simSeries = [...Array(obsLen - 1).fill(null), anchor, ...m.simulated_prices];
+      const upperSeries = [...Array(obsLen - 1).fill(null), anchor, ...m.ci_upper];
+      const lowerSeries = [...Array(obsLen - 1).fill(null), anchor, ...m.ci_lower];
+
+      const ctx = document.getElementById('priceChart').getContext('2d');
+      if (priceChartInstance) priceChartInstance.destroy();
+
+      priceChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: `${ACTIVE_CHART_MARKET} Observed`,
+              data: obsSeries,
+              borderColor: '#0f172a',
+              backgroundColor: '#0f172a',
+              borderWidth: 2,
+              pointRadius: 1.5,
+              tension: 0.25,
+            },
+            {
+              label: `Baseline Forecast (${m.selected_model})`,
+              data: fcSeries,
+              borderColor: '#2563eb',
+              borderDash: [6, 4],
+              borderWidth: 2.2,
+              pointRadius: 2.5,
+              tension: 0.25,
+            },
+            {
+              label: 'What-If Simulated',
+              data: simSeries,
+              borderColor: '#d97706',
+              borderDash: [3, 3],
+              borderWidth: 2.2,
+              pointRadius: 2.5,
+              tension: 0.25,
+            },
+            {
+              label: '90% CI Upper',
+              data: upperSeries,
+              borderColor: 'transparent',
+              backgroundColor: 'rgba(37, 99, 235, 0.13)',
+              fill: '+1',
+              pointRadius: 0,
+            },
+            {
+              label: '90% CI Lower',
+              data: lowerSeries,
+              borderColor: 'transparent',
+              fill: false,
+              pointRadius: 0,
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              labels: {
+                boxWidth: 12,
+                font: { size: 11 },
+                filter: item => !item.text.includes('CI ')
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { maxTicksLimit: 9, font: { size: 10 } }, grid: { display: false } },
+            y: { ticks: { font: { size: 10 }, callback: v => '₹' + v } }
+          }
+        }
+      });
+      priceChartInstance.config._forecastStartIndex = obsLen - 1;
+      priceChartInstance.update();
+    }
+
+    function renderMismatchCards(data) {
+      const badgeStyles = {
+        danger: 'bg-rose-100 text-rose-800 border-rose-300',
+        warning: 'bg-amber-100 text-amber-800 border-amber-300',
+        amber: 'bg-yellow-100 text-yellow-800 border-yellow-300',
+        ok: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+      };
+      const barColors = {
+        danger: 'bg-rose-500',
+        warning: 'bg-amber-500',
+        amber: 'bg-yellow-500',
+        ok: 'bg-emerald-500',
+      };
+
+      document.getElementById('mismatchGrid').innerHTML = Object.entries(data.market_results).map(([mkt, info]) => {
+        const mm = info.mismatch;
+        const cfg = MARKET_CONFIGS[mkt];
+        const utilWidth = Math.min(100, mm.storage_utilization_pct);
+        return `
+          <div class="border border-slate-200 rounded-lg p-3.5 bg-slate-50/50 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-slate-800">${mkt} Mandi</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded border ${badgeStyles[mm.severity]}">${mm.status}</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-xs bg-white p-2 rounded border border-slate-200">
+              <div><div class="text-[10px] text-slate-500">Proj. Arrival</div><div class="font-bold">${mm.proj_daily_arrival_qtl} qtl/d</div></div>
+              <div><div class="text-[10px] text-slate-500">Eff. Demand</div><div class="font-bold">${mm.eff_daily_demand_qtl} qtl/d</div></div>
+              <div><div class="text-[10px] text-slate-500">S/D Ratio</div><div class="font-bold">${mm.sd_ratio}x</div></div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="text-slate-600">Projected Storage Utilization</span>
+                <span class="font-bold">${mm.storage_utilization_pct}% (Wastage Risk: ${mm.wastage_risk_pct}%)</span>
+              </div>
+              <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                <div class="h-full ${barColors[mm.severity]}" style="width: ${utilWidth}%"></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 pt-1 text-[11px]">
+              <div>
+                <label class="text-slate-500 block">Demand/d</label>
+                <input type="number" value="${cfg.demand_qtl}" onchange="updateMarketConfig('${mkt}','demand_qtl',this.value)" class="w-full border border-slate-300 rounded px-1.5 py-1 bg-white font-mono" />
+              </div>
+              <div>
+                <label class="text-slate-500 block">Storage Cap</label>
+                <input type="number" value="${cfg.storage_capacity_qtl}" onchange="updateMarketConfig('${mkt}','storage_capacity_qtl',this.value)" class="w-full border border-slate-300 rounded px-1.5 py-1 bg-white font-mono" />
+              </div>
+              <div>
+                <label class="text-slate-500 block">Transp ₹/qtl</label>
+                <input type="number" value="${cfg.transport_cost_per_qtl}" onchange="updateMarketConfig('${mkt}','transport_cost_per_qtl',this.value)" class="w-full border border-slate-300 rounded px-1.5 py-1 bg-white font-mono" />
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderRankingsAndRevChart(data) {
+      document.getElementById('rankingTableBody').innerHTML = data.market_rankings.map(r => `
+        <tr class="${r.rank === 1 ? 'bg-emerald-50/60 font-semibold' : ''}">
+          <td class="py-2 pr-2">
+            <span class="inline-block w-5 text-center rounded ${r.rank === 1 ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'}">#${r.rank}</span>
+            <span class="ml-1">${r.market}</span>
+          </td>
+          <td class="py-2 px-2">₹${r.avg_sim_price.toLocaleString('en-IN')}</td>
+          <td class="py-2 px-2">₹${r.gross_revenue.toLocaleString('en-IN')}</td>
+          <td class="py-2 px-2 text-rose-600">-₹${r.transport_cost.toLocaleString('en-IN')}</td>
+          <td class="py-2 px-2 text-amber-600">-₹${r.spoilage_cost.toLocaleString('en-IN')}</td>
+          <td class="py-2 pl-2 text-right font-bold text-slate-900">₹${r.net_revenue.toLocaleString('en-IN')}</td>
+        </tr>
+      `).join('');
+
+      const ctx = document.getElementById('revenueChart').getContext('2d');
+      if (revenueChartInstance) revenueChartInstance.destroy();
+      revenueChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: data.market_rankings.map(r => r.market),
+          datasets: [
+            { label: 'Net Revenue', data: data.market_rankings.map(r => r.net_revenue), backgroundColor: '#059669' },
+            { label: 'Transport Cost', data: data.market_rankings.map(r => r.transport_cost), backgroundColor: '#ef4444' },
+            { label: 'Spoilage Loss', data: data.market_rankings.map(r => r.spoilage_cost), backgroundColor: '#f59e0b' },
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: { stacked: true, ticks: { font: { size: 10 }, callback: v => '₹' + (v / 1000).toFixed(0) + 'k' } }
+          },
+          plugins: { legend: { labels: { boxWidth: 10, font: { size: 10 } } } }
+        }
+      });
+    }
+
+    function renderLeaderboard(data) {
+      const m = data.market_results[ACTIVE_CHART_MARKET];
+      document.getElementById('backtestSub').textContent = `Market: ${ACTIVE_CHART_MARKET} • Held-out validation window: Last ${m.test_window_days} days (Selected: ${m.selected_model})`;
+      const names = {
+        naive: 'Naive Baseline',
+        moving_avg: '7-Day Moving Avg',
+        holtwinters: 'Holt-Winters ETS',
+        ridge: 'Ridge ML (Lags+Weather)'
+      };
+      document.getElementById('leaderboardBody').innerHTML = Object.entries(m.leaderboard).map(([k, v]) => {
+        const isSel = k === m.selected_model;
+        return `
+          <tr class="${isSel ? 'bg-blue-50 font-semibold' : ''}">
+            <td class="py-1.5">${names[k] || k} ${isSel ? '★' : ''}</td>
+            <td class="py-1.5">₹${v.mae}</td>
+            <td class="py-1.5">₹${v.rmse}</td>
+            <td class="py-1.5">${v.mape}%</td>
+            <td class="py-1.5 text-right ${v.skill_vs_naive_pct > 0 ? 'text-emerald-600 font-bold' : 'text-slate-500'}">
+              ${v.skill_vs_naive_pct > 0 ? '+' : ''}${v.skill_vs_naive_pct}%
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderRedistribution(data) {
+      const el = document.getElementById('redistributionList');
+      if (!data.redistribution_plan.length) {
+        el.innerHTML = `<div class="text-slate-500 bg-slate-50 border border-slate-200 rounded p-2.5">
+          No profitable cross-mandi arbitrage transfers needed under current supply-demand balance. Try triggering <strong>+30% Arrival Glut</strong> to simulate surplus diversion.
+        </div>`;
+        return;
+      }
+      el.innerHTML = data.redistribution_plan.map(t => `
+        <div class="bg-indigo-50/60 border border-indigo-200 rounded p-2.5">
+          <div class="font-bold text-indigo-950">
+            Redirect ${t.qty_qtl} qtl: ${t.from_market} → ${t.to_market}
+          </div>
+          <div class="text-indigo-800 mt-0.5">
+            Net Arbitrage Gain: <strong>+₹${t.total_net_gain.toLocaleString('en-IN')}</strong>
+            (₹${t.unit_arbitrage_gain}/qtl after ₹${t.inter_mandi_transport_qtl}/qtl inter-mandi freight)
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Boot
+    updateSliderLabels();
+    loadDemo();
+  </script>
+</body>
+</html>
