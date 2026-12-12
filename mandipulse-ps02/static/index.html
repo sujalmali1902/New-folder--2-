@@ -135,25 +135,15 @@
       animation: sun-breathe 5s ease-in-out infinite;
     }
     .farm-cloud {
-      animation: cloud-drift 24s ease-in-out infinite alternate;
+      animation: hero-sway 6s ease-in-out infinite alternate;
     }
-    .farm-cloud--far { animation-delay: -12s; }
+    .farm-cloud--far { animation-delay: -3s; }
     .farm-crops {
       transform-box: fill-box;
       transform-origin: bottom center;
-      animation: crop-sway 4.5s ease-in-out infinite alternate;
+      animation: crop-sway 6s ease-in-out infinite alternate;
     }
     .farm-crops--slow { animation-delay: -2.2s; }
-    .farm-tractor {
-      animation: tractor-bob 3s ease-in-out infinite;
-      transform-box: fill-box;
-      transform-origin: center;
-    }
-    .farm-wheel {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: wheel-roll 6s linear infinite;
-    }
     .hero-cta {
       display: inline-flex;
       align-items: center;
@@ -201,16 +191,30 @@
     }
     .pulse-dot {
       box-shadow: 0 0 0 rgba(216, 242, 118, .55);
-      animation: pulse-ring 2s infinite;
+      animation: pulse-glow 2.2s ease-in-out infinite;
     }
-    @keyframes pulse-ring {
-      70% { box-shadow: 0 0 0 8px rgba(216, 242, 118, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(216, 242, 118, 0); }
+    .pulse-dot--green {
+      box-shadow: 0 0 0 rgba(25, 168, 117, .55);
+      animation-name: pulse-glow-green;
+    }
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(216, 242, 118, .24); transform: scale(1); }
+      50% { box-shadow: 0 0 0 5px rgba(216, 242, 118, 0); transform: scale(1.12); }
+    }
+    @keyframes pulse-glow-green {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(25, 168, 117, .28); transform: scale(1); }
+      50% { box-shadow: 0 0 0 5px rgba(25, 168, 117, 0); transform: scale(1.12); }
     }
     .ticker-track { animation: ticker 22s linear infinite; }
+    .ticker-strip:hover .ticker-track,
+    .ticker-strip:focus-within .ticker-track { animation-play-state: paused; }
     @keyframes ticker {
       from { transform: translateX(0); }
       to { transform: translateX(-50%); }
+    }
+    @keyframes hero-sway {
+      from { transform: translateX(-4px); }
+      to { transform: translateX(4px); }
     }
     @keyframes sun-breathe {
       from { transform: scale(.98); opacity: .88; }
@@ -221,19 +225,77 @@
       to { transform: translateX(16px); }
     }
     @keyframes crop-sway {
-      from { transform: rotate(-1.5deg); }
-      to { transform: rotate(1.5deg); }
-    }
-    @keyframes tractor-bob {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-2px); }
-    }
-    @keyframes wheel-roll {
-      to { transform: rotate(360deg); }
+      from { transform: translateX(-4px) rotate(-1deg); }
+      to { transform: translateX(4px) rotate(1deg); }
     }
     @keyframes field-sway {
       from { transform: rotate(-2.2deg) translateX(-1px); }
       to { transform: rotate(2.2deg) translateX(1px); }
+    }
+    .ai-sell-plan {
+      --shock-color: #fbbf24;
+      --shock-glow: rgba(251, 191, 36, .44);
+    }
+    .ai-sell-plan[data-shock="arrival"] {
+      --shock-color: #fb7185;
+      --shock-glow: rgba(251, 113, 133, .48);
+    }
+    .ai-sell-plan[data-shock="demand"] {
+      --shock-color: #fbbf24;
+      --shock-glow: rgba(251, 191, 36, .46);
+    }
+    .ai-sell-plan[data-shock="rain"] {
+      --shock-color: #fb923c;
+      --shock-glow: rgba(251, 146, 60, .46);
+    }
+    .ai-sell-plan.shock-ripple {
+      animation: shock-flash .9s ease-out;
+    }
+    .ai-sell-plan.shock-ripple::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      animation: shock-outline .9s ease-out;
+    }
+    @keyframes shock-flash {
+      25%, 65% { box-shadow: 0 0 0 3px var(--shock-color), 0 0 28px var(--shock-glow); }
+      0%, 100% { box-shadow: 0 0 0 0 transparent, 0 0 0 transparent; }
+    }
+    @keyframes shock-outline {
+      0% { opacity: .8; box-shadow: inset 0 0 0 2px var(--shock-color); }
+      100% { opacity: 0; box-shadow: inset 0 0 0 2px transparent; }
+    }
+    .storage-fill {
+      width: 0;
+      transition: width .8s cubic-bezier(.2, .75, .25, 1);
+    }
+    .storage-fill--over {
+      animation: storage-risk-pulse 2.2s ease-in-out infinite;
+    }
+    @keyframes storage-risk-pulse {
+      0%, 100% { filter: brightness(1); box-shadow: 0 0 0 rgba(244, 63, 94, 0); }
+      50% { filter: brightness(1.2); box-shadow: 0 0 9px rgba(244, 63, 94, .72); }
+    }
+    .winner-row,
+    .model-winner-row {
+      background-color: rgba(220, 252, 231, .7);
+      background-image: linear-gradient(110deg, transparent 25%, rgba(52, 211, 153, .2) 50%, transparent 75%);
+      background-size: 220% 100%;
+      animation: winner-shimmer 4s ease-in-out infinite;
+    }
+    @keyframes winner-shimmer {
+      0%, 100% { background-position: 100% 0; }
+      50% { background-position: 0 0; }
+    }
+    @keyframes audit-stat-enter {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    html.motion-ready [data-reveal].is-visible .audit-stat {
+      animation: audit-stat-enter .5s ease both;
+      animation-delay: var(--audit-stagger, 0ms);
     }
     .metric-glow { position: relative; overflow: hidden; }
     .metric-glow::after {
@@ -249,6 +311,8 @@
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+      .storage-fill { transition: none !important; }
+      .audit-stat { animation: none !important; opacity: 1; transform: none; }
     }
     @media (max-width: 640px) {
       .field-backdrop { opacity: .30; }
@@ -465,14 +529,14 @@
             <path d="M212 294v-48m0 20-15-13m15 24 16-14m-16 25-15-9" stroke-width="5"/>
             <path d="M279 286v-47m0 20-15-13m15 24 16-14m-16 25-15-9" stroke-width="5"/>
           </g>
-          <g class="farm-tractor">
+          <g>
             <path d="M618 317h90l20 20v24H610v-27Z" fill="#26548a"/>
             <path d="m632 318 17-25h42l16 25Z" fill="#edc26c"/>
             <path d="M653 297h29v19h-41Z" fill="#b9d8c8"/>
             <path d="M618 325h-39v27h41Z" fill="#ca5742"/>
             <path d="m581 328 13-26h27v26Z" fill="#e8784b"/>
             <path d="M590 304h24v20h-34Z" fill="#a9cdb9"/>
-            <g class="farm-wheel" fill="#172f2c">
+            <g fill="#172f2c">
               <circle cx="602" cy="359" r="14"/><circle cx="602" cy="359" r="5" fill="#9eaa82"/>
               <circle cx="660" cy="362" r="20"/><circle cx="660" cy="362" r="7" fill="#9eaa82"/>
               <circle cx="711" cy="360" r="14"/><circle cx="711" cy="360" r="5" fill="#9eaa82"/>
@@ -516,7 +580,7 @@
     </section>
 
     <!-- Moving insight strip -->
-    <div class="overflow-hidden rounded-full border border-[#123f31]/10 bg-white/70 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#123f31]/70" data-reveal="late">
+    <div class="ticker-strip overflow-hidden rounded-full border border-[#123f31]/10 bg-white/70 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#123f31]/70" data-reveal="late">
       <div class="ticker-track flex w-max whitespace-nowrap">
         <span class="px-5" data-i18n="tickerPrices">Price intelligence</span><span class="text-[#19a875]">◆</span>
         <span class="px-5" data-i18n="tickerSignals">Supply–demand signals</span><span class="text-[#19a875]">◆</span>
@@ -536,7 +600,7 @@
     <section class="card p-4 bg-gradient-to-r from-white to-[#edf9f3]" data-reveal>
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
         <div class="flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+          <span class="pulse-dot pulse-dot--green w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
           <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700" data-i18n="auditTitle">Data Ingestion, Unit Standardization & Cleaning Audit</h2>
         </div>
         <span id="dateRangeLabel" class="text-xs text-slate-500 font-mono"></span>
@@ -623,13 +687,13 @@
         <div class="pt-2 border-t border-slate-100">
           <p class="text-[11px] font-semibold uppercase text-slate-500 mb-1.5" data-i18n="stressTests">One-Click Stress Tests</p>
           <div class="flex flex-wrap gap-1.5">
-            <button onclick="applyPreset(30, 0, 0)" class="text-xs bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2 py-1 rounded">
+            <button onclick="applyPreset(30, 0, 0, 'arrival')" class="text-xs bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2 py-1 rounded">
               <span data-i18n="arrivalGlut">+30% Arrival Glut</span>
             </button>
-            <button onclick="applyPreset(0, 20, 0)" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-1 rounded">
+            <button onclick="applyPreset(0, 20, 0, 'demand')" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-1 rounded">
               <span data-i18n="demandSurge">+20% Demand Surge</span>
             </button>
-            <button onclick="applyPreset(-15, 10, 90)" class="text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-2 py-1 rounded">
+            <button onclick="applyPreset(-15, 10, 90, 'rain')" class="text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-2 py-1 rounded">
               <span data-i18n="rainDisruption">Heavy Rain Disruption</span>
             </button>
           </div>
@@ -638,7 +702,7 @@
 
       <!-- KPIs + Forecast Chart -->
       <div class="lg:col-span-8 space-y-4">
-        <section class="relative overflow-hidden rounded-2xl bg-[#123f31] p-5 text-white shadow-xl shadow-emerald-950/10">
+        <section id="aiSellPlan" class="ai-sell-plan relative overflow-hidden rounded-2xl bg-[#123f31] p-5 text-white shadow-xl shadow-emerald-950/10">
           <div class="absolute -right-7 -top-10 h-36 w-36 rounded-full border-[24px] border-[#d8f276]/10"></div>
           <div class="relative flex items-start gap-3">
             <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#d8f276] text-[#123f31]" aria-hidden="true">
@@ -1064,6 +1128,8 @@
     let ACTIVE_CHART_MARKET = null;
     let priceChartInstance = null;
     let revenueChartInstance = null;
+    const COUNT_UP_FRAMES = new WeakMap();
+    let storageBarsObserver = null;
 
     // Custom Chart.js vertical divider plugin marking Forecast Start
     const forecastDividerPlugin = {
@@ -1110,11 +1176,63 @@
       document.getElementById('rainVal').textContent = (r > 0 ? '+' : '') + r + ' mm';
     }
 
-    function applyPreset(arr, dem, rain) {
+    function animateCountText(element, finalText = element.textContent) {
+      const text = String(finalText);
+      const match = text.match(/^([^\d]*)(-?\d[\d,]*(?:\.\d+)?)([\s\S]*)$/);
+      if (!match) {
+        element.textContent = text;
+        return;
+      }
+
+      const [, prefix, numericText, suffix] = match;
+      const target = Number(numericText.replace(/,/g, ''));
+      if (!Number.isFinite(target)) {
+        element.textContent = text;
+        return;
+      }
+      const previousFrame = COUNT_UP_FRAMES.get(element);
+      if (previousFrame) cancelAnimationFrame(previousFrame);
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || target === 0) {
+        element.textContent = text;
+        return;
+      }
+
+      const decimalPlaces = (numericText.split('.')[1] || '').length;
+      const format = value => value.toLocaleString('en-IN', {
+        minimumFractionDigits: decimalPlaces,
+        maximumFractionDigits: decimalPlaces,
+      });
+      let startTime;
+      const step = timestamp => {
+        if (startTime === undefined) startTime = timestamp;
+        const progress = Math.min((timestamp - startTime) / 800, 1);
+        const easedProgress = 1 - ((1 - progress) ** 3);
+        element.textContent = `${prefix}${format(target * easedProgress)}${suffix}`;
+        if (progress < 1) {
+          COUNT_UP_FRAMES.set(element, requestAnimationFrame(step));
+        } else {
+          element.textContent = text;
+          COUNT_UP_FRAMES.delete(element);
+        }
+      };
+      element.textContent = `${prefix}${format(0)}${suffix}`;
+      COUNT_UP_FRAMES.set(element, requestAnimationFrame(step));
+    }
+
+    function flashAiSellPlan(shockType) {
+      const plan = document.getElementById('aiSellPlan');
+      plan.dataset.shock = shockType;
+      plan.classList.remove('shock-ripple');
+      void plan.offsetWidth;
+      plan.classList.add('shock-ripple');
+    }
+
+    function applyPreset(arr, dem, rain, shockType = null) {
       document.getElementById('arrivalShock').value = arr;
       document.getElementById('demandShift').value = dem;
       document.getElementById('rainAnomaly').value = rain;
       updateSliderLabels();
+      if (shockType) flashAiSellPlan(shockType);
       runAnalysis();
     }
 
@@ -1135,12 +1253,15 @@
         [translate('unitsNormalized'), totalUnitsConverted],
         [translate('outliersCapped'), r.outliers_winsorized],
       ];
-      document.getElementById('cleaningStats').innerHTML = items.map(([k, v]) => `
-        <div class="bg-white border border-slate-200 rounded px-2.5 py-1.5">
+      document.getElementById('cleaningStats').innerHTML = items.map(([k, v], index) => `
+        <div class="audit-stat bg-white border border-slate-200 rounded px-2.5 py-1.5" style="--audit-stagger: ${index * 50}ms">
           <div class="text-[10px] text-slate-500 uppercase">${k}</div>
-          <div class="font-bold text-slate-800 text-sm">${v}</div>
+          <div class="count-up font-bold text-slate-800 text-sm">${v}</div>
         </div>
       `).join('');
+      document.querySelectorAll('#cleaningStats .count-up').forEach(element => {
+        animateCountText(element);
+      });
     }
 
     function initFromDataset(data) {
@@ -1278,9 +1399,10 @@
       renderSellOverview(data);
       // Hero KPIs
       document.getElementById('kpiBestMarket').textContent = data.recommended_market;
-      document.getElementById('kpiAdvantage').textContent = `${data.advantage_over_second_inr >= 0 ? '+' : ''}₹${data.advantage_over_second_inr.toLocaleString('en-IN')} ${CURRENT_LANGUAGE === 'kn' ? 'ಎರಡನೇ ಮಾರುಕಟ್ಟೆಗಿಂತ ಹೆಚ್ಚು' : CURRENT_LANGUAGE === 'hi' ? 'दूसरी मंडी से अधिक' : 'net gain vs #2 market'}`;
+      const advantageText = `${data.advantage_over_second_inr >= 0 ? '+' : ''}₹${data.advantage_over_second_inr.toLocaleString('en-IN')} ${CURRENT_LANGUAGE === 'kn' ? 'ಎರಡನೇ ಮಾರುಕಟ್ಟೆಗಿಂತ ಹೆಚ್ಚು' : CURRENT_LANGUAGE === 'hi' ? 'दूसरी मंडी से अधिक' : 'net gain vs #2 market'}`;
+      animateCountText(document.getElementById('kpiAdvantage'), advantageText);
       const sk = data.avg_skill_vs_naive_pct;
-      document.getElementById('kpiSkill').textContent = (sk >= 0 ? '+' : '') + sk.toFixed(1) + '%';
+      animateCountText(document.getElementById('kpiSkill'), (sk >= 0 ? '+' : '') + sk.toFixed(1) + '%');
 
       const alerts = Object.entries(data.market_results).filter(([, v]) => v.mismatch.severity !== 'ok');
       document.getElementById('kpiAlerts').textContent = data.arrival_data_available
@@ -1355,6 +1477,31 @@
       renderDashboard(LAST_ANALYSIS);
     }
 
+    function observeStorageBars(container) {
+      if (storageBarsObserver) {
+        storageBarsObserver.disconnect();
+        storageBarsObserver = null;
+      }
+      const bars = container.querySelectorAll('[data-storage-fill]');
+      if (!bars.length) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
+        bars.forEach(bar => {
+          bar.style.width = `${bar.dataset.storageFill}%`;
+        });
+        return;
+      }
+      const observer = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.style.width = `${entry.target.dataset.storageFill}%`;
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.25 });
+      storageBarsObserver = observer;
+      bars.forEach(bar => observer.observe(bar));
+    }
+
     function renderPriceChart(data) {
       const m = data.market_results[ACTIVE_CHART_MARKET];
       const obsLen = m.observed_dates.length;
@@ -1369,60 +1516,70 @@
       const lowerSeries = [...Array(obsLen - 1).fill(null), anchor, ...m.ci_lower];
 
       const ctx = document.getElementById('priceChart').getContext('2d');
-      if (priceChartInstance) priceChartInstance.destroy();
+      const chartAnimationDuration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 400;
+      const chartDatasets = [
+        {
+          label: `${ACTIVE_CHART_MARKET} — ${translate('observed')}`,
+          data: obsSeries,
+          borderColor: '#0f172a',
+          backgroundColor: '#0f172a',
+          borderWidth: 2,
+          pointRadius: 1.5,
+          tension: 0.25,
+        },
+        {
+          label: `${translate('baselineForecast')} (${m.selected_model})`,
+          data: fcSeries,
+          borderColor: '#2563eb',
+          borderDash: [6, 4],
+          borderWidth: 2.2,
+          pointRadius: 2.5,
+          tension: 0.25,
+        },
+        {
+          label: translate('whatIf'),
+          data: simSeries,
+          borderColor: '#d97706',
+          borderDash: [3, 3],
+          borderWidth: 2.2,
+          pointRadius: 2.5,
+          tension: 0.25,
+        },
+        {
+          label: '90% CI Upper',
+          data: upperSeries,
+          borderColor: 'transparent',
+          backgroundColor: 'rgba(37, 99, 235, 0.13)',
+          fill: '+1',
+          pointRadius: 0,
+        },
+        {
+          label: '90% CI Lower',
+          data: lowerSeries,
+          borderColor: 'transparent',
+          fill: false,
+          pointRadius: 0,
+        }
+      ];
+
+      if (priceChartInstance) {
+        priceChartInstance.data.labels = labels;
+        chartDatasets.forEach((dataset, index) => {
+          Object.assign(priceChartInstance.data.datasets[index], dataset);
+        });
+        priceChartInstance.options.animation = { duration: chartAnimationDuration, easing: 'easeOutCubic' };
+        priceChartInstance.config._forecastStartIndex = obsLen - 1;
+        priceChartInstance.update();
+        return;
+      }
 
       priceChartInstance = new Chart(ctx, {
         type: 'line',
-        data: {
-          labels,
-          datasets: [
-            {
-              label: `${ACTIVE_CHART_MARKET} — ${translate('observed')}`,
-              data: obsSeries,
-              borderColor: '#0f172a',
-              backgroundColor: '#0f172a',
-              borderWidth: 2,
-              pointRadius: 1.5,
-              tension: 0.25,
-            },
-            {
-              label: `${translate('baselineForecast')} (${m.selected_model})`,
-              data: fcSeries,
-              borderColor: '#2563eb',
-              borderDash: [6, 4],
-              borderWidth: 2.2,
-              pointRadius: 2.5,
-              tension: 0.25,
-            },
-            {
-              label: translate('whatIf'),
-              data: simSeries,
-              borderColor: '#d97706',
-              borderDash: [3, 3],
-              borderWidth: 2.2,
-              pointRadius: 2.5,
-              tension: 0.25,
-            },
-            {
-              label: '90% CI Upper',
-              data: upperSeries,
-              borderColor: 'transparent',
-              backgroundColor: 'rgba(37, 99, 235, 0.13)',
-              fill: '+1',
-              pointRadius: 0,
-            },
-            {
-              label: '90% CI Lower',
-              data: lowerSeries,
-              borderColor: 'transparent',
-              fill: false,
-              pointRadius: 0,
-            }
-          ]
-        },
+        data: { labels, datasets: chartDatasets },
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          animation: { duration: chartAnimationDuration, easing: 'easeOutCubic' },
           interaction: { mode: 'index', intersect: false },
           plugins: {
             legend: {
@@ -1473,8 +1630,8 @@
                 <span class="text-slate-600">${translate('storageUse')}</span>
                 <span class="font-bold">${mm.storage_utilization_pct}% (${translate('wastageRisk')}: ${mm.wastage_risk_pct}%)</span>
               </div>
-              <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
-                <div class="h-full ${barColors[mm.severity]}" style="width: ${utilWidth}%"></div>
+              <div class="storage-track w-full h-2 bg-slate-200 rounded-full overflow-hidden" role="progressbar" aria-label="${translate('storageUse')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${utilWidth}" aria-valuetext="${mm.storage_utilization_pct}% (${translate('wastageRisk')}: ${mm.wastage_risk_pct}%)">
+                <div class="storage-fill h-full ${barColors[mm.severity]} ${mm.storage_utilization_pct >= 100 ? 'storage-fill--over' : ''}" data-storage-fill="${utilWidth}"></div>
               </div>
             </div>`
           : `<p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">${translate('volumeUnavailable')}</p>`;
@@ -1508,11 +1665,12 @@
       document.querySelectorAll('[data-market-config]').forEach(input => {
         input.addEventListener('change', () => updateMarketConfig(input.dataset.marketConfig, input.dataset.field, input.value));
       });
+      observeStorageBars(document.getElementById('mismatchGrid'));
     }
 
     function renderRankingsAndRevChart(data) {
       document.getElementById('rankingTableBody').innerHTML = data.market_rankings.map(r => `
-        <tr class="${r.rank === 1 ? 'bg-emerald-50/60 font-semibold' : ''}">
+        <tr class="${r.rank === 1 ? 'winner-row font-semibold' : ''}">
           <td class="py-2 pr-2">
             <span class="inline-block w-5 text-center rounded ${r.rank === 1 ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'}">#${r.rank}</span>
             <span class="ml-1">${escapeHtml(r.market)}</span>
@@ -1565,8 +1723,9 @@
       };
       document.getElementById('leaderboardBody').innerHTML = Object.entries(m.leaderboard).map(([k, v]) => {
         const isSel = k === m.selected_model;
+        const rowStyle = k === 'ridge' ? 'model-winner-row' : isSel ? 'bg-blue-50' : '';
         return `
-          <tr class="${isSel ? 'bg-blue-50 font-semibold' : ''}">
+          <tr class="${rowStyle} ${isSel ? 'font-semibold' : ''}">
             <td class="py-1.5">${names[k] || k} ${isSel ? '★' : ''}</td>
             <td class="py-1.5">₹${v.mae}</td>
             <td class="py-1.5">₹${v.rmse}</td>
