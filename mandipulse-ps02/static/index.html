@@ -431,15 +431,19 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <select id="languageSelect" onchange="setLanguage(this.value)" aria-label="Website language" class="text-xs bg-white/[0.07] text-white px-3 py-2 rounded-full border border-white/10">
-          <option value="kn">ಕನ್ನಡ</option>
-          <option value="hi">हिन्दी</option>
-          <option value="en" selected>English</option>
-        </select>
+        <label for="languageSelect" class="inline-flex items-center gap-2 text-xs font-semibold bg-white text-[#10251d] px-3 py-2 rounded-full border border-[#d8f276]/70 shadow-sm">
+          <span aria-hidden="true">◎</span>
+          <span data-i18n="languageLabel">Language</span>
+          <select id="languageSelect" onchange="setLanguage(this.value)" aria-label="Website language" class="min-w-[7rem] bg-white text-[#10251d] font-bold outline-none">
+            <option value="kn">ಕನ್ನಡ / Kannada</option>
+            <option value="hi">हिन्दी / Hindi</option>
+            <option value="en" selected>English</option>
+          </select>
+        </label>
         <span id="sourceBadge" class="text-xs bg-white/[0.07] text-white/70 px-3 py-2 rounded-full border border-white/10">
           <span data-i18n="datasetLoading">Dataset: Loading...</span>
         </span>
-        <button onclick="refreshOfficialData()" data-i18n="officialRefresh" class="text-xs bg-[#19a875]/20 hover:bg-[#19a875]/35 text-[#d8f276] px-3 py-2 rounded-full border border-[#19a875]/35 transition">
+        <button id="refreshOfficialButton" onclick="refreshOfficialData()" data-i18n="officialRefresh" class="text-xs bg-[#19a875]/20 hover:bg-[#19a875]/35 text-[#d8f276] px-3 py-2 rounded-full border border-[#19a875]/35 transition">
           Refresh official prices
         </button>
         <button onclick="loadDemo()" class="text-xs bg-white/[0.07] hover:bg-white/[0.13] text-white px-3 py-2 rounded-full border border-white/10 transition">
@@ -594,7 +598,7 @@
     </div>
 
     <!-- Error / Status Banner -->
-    <div id="alertBanner" class="hidden p-3 rounded-lg border text-sm"></div>
+    <div id="alertBanner" role="status" aria-live="polite" class="hidden p-3 rounded-lg border text-sm"></div>
 
     <!-- Data Cleaning & Normalization Audit Strip -->
     <section class="card p-4 bg-gradient-to-r from-white to-[#edf9f3]" data-reveal>
@@ -606,6 +610,38 @@
         <span id="dateRangeLabel" class="text-xs text-slate-500 font-mono"></span>
       </div>
       <div id="cleaningStats" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-xs"></div>
+    </section>
+
+    <section class="card p-4" data-reveal>
+      <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+        <div>
+          <h2 class="font-bold text-sm text-slate-800" data-i18n="latestPricesTitle">Latest Mandi Prices</h2>
+          <p id="latestPricesNote" class="mt-1 text-xs text-slate-500" data-i18n="latestPricesLoading">Loading latest prices...</p>
+        </div>
+        <label class="sr-only" for="latestPriceSearch" data-i18n="searchPrices">Search prices</label>
+        <input id="latestPriceSearch" type="search" data-i18n-placeholder="searchPricesPlaceholder" placeholder="Search crop, mandi, district or state" class="w-full sm:w-72 text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-800 placeholder:text-slate-400" />
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[640px] text-xs text-left">
+          <thead>
+            <tr class="border-b border-slate-200 text-slate-500 uppercase">
+              <th class="py-2 pr-3" data-i18n="priceCrop">Crop</th>
+              <th class="py-2 px-3" data-i18n="priceMandi">Mandi</th>
+              <th class="py-2 px-3" data-i18n="priceLocation">District / State</th>
+              <th class="py-2 px-3 text-right" data-i18n="priceModal">Modal Price (₹/qtl)</th>
+              <th class="py-2 pl-3 text-right" data-i18n="priceDate">Reported Date</th>
+            </tr>
+          </thead>
+          <tbody id="latestPricesBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <span id="latestPricesCount" aria-live="polite"></span>
+        <div class="flex gap-2">
+          <button id="latestPricesPrev" type="button" class="rounded-md border border-slate-300 bg-white px-3 py-1.5 hover:bg-slate-50 disabled:opacity-40" data-i18n="previousPage">Previous</button>
+          <button id="latestPricesNext" type="button" class="rounded-md border border-slate-300 bg-white px-3 py-1.5 hover:bg-slate-50 disabled:opacity-40" data-i18n="nextPage">Next</button>
+        </div>
+      </div>
     </section>
 
     <!-- Primary Controls + KPI Strip -->
@@ -638,6 +674,7 @@
             </select>
           </div>
         </div>
+        <p class="text-[11px] leading-relaxed text-slate-500" data-i18n="locationDirectoryNote">All India states and districts are listed. Prices are shown only for locations available in the selected data source.</p>
 
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -855,7 +892,26 @@
         surplusBadge: 'Bonus Optimizer', forecastStart: 'FORECAST START →',
         observed: 'Observed', baselineForecast: 'Baseline Forecast', whatIf: 'What-If Simulated',
         loadingOverview: 'Choose a state, district and crop to generate a forecast-based selling overview.',
-        languageEnglish: 'English',
+        languageEnglish: 'English', languageLabel: 'Language',
+        latestPricesTitle: 'Latest Mandi Prices',
+        latestPricesLoading: 'Loading latest prices...',
+        locationDirectoryNote: 'All India states and districts are listed. Prices are shown only for locations available in the selected data source.',
+        latestPricesOfficial: 'Official AGMARKNET daily modal prices. The page checks for updates every 24 hours while open; use Refresh official prices to check now.',
+        pricesLastChecked: 'Last successful check: {time}.',
+        latestPricesDemo: 'Demo values are simulated, not current mandi rates. Set the data.gov.in API key and refresh official prices to load live prices.',
+        latestPricesUpload: 'Prices are from the uploaded file, not a live feed. Each mandi shows its latest reported date.',
+        latestPricesEmpty: 'No prices match your search.',
+        latestPricesCount: 'Showing {start}–{end} of {total} mandi prices',
+        snapshotNotice: 'Official daily snapshot loaded. At least 5 days of history are required for a forecast; today’s modal price is shown without a forecast.',
+        snapshotOverview: 'Today’s official {crop} modal price at {market} is ₹{price}/{unit}. Historical forecast data is not available for this location.',
+        snapshotAlert: 'Official daily snapshot; forecast history unavailable.',
+        snapshotRecommendation: '{market} is the only available official mandi in this selection. Its latest modal price is ₹{price}/{unit}; verify local prices before selling.',
+        snapshotUncertainty: 'This is a current daily snapshot, not a multi-day forecast. The official feed has fewer than 5 historical dates for this crop and location.',
+        searchPrices: 'Search mandi prices',
+        searchPricesPlaceholder: 'Search crop, mandi, district or state',
+        priceCrop: 'Crop', priceMandi: 'Mandi', priceLocation: 'District / State',
+        priceModal: 'Modal Price (₹/qtl)', priceDate: 'Reported Date',
+        previousPage: 'Previous', nextPage: 'Next',
         projectedArrival: 'Proj. Arrival', effectiveDemand: 'Eff. Demand', sdRatio: 'S/D Ratio',
         storageUse: 'Projected Storage Utilization', wastageRisk: 'Wastage Risk',
         dailyDemand: 'Demand/d', storageCapacity: 'Storage Cap', transportPerQtl: 'Transport ₹/qtl',
@@ -871,7 +927,7 @@
         loadedOfficial: 'Official mandi prices loaded',
         transportDisclaimer: 'Transport uses an editable estimate; confirm actual freight before selling.',
         overviewTransport: 'transport cost',
-        apiKeyRequired: 'To load official prices, set your data.gov.in key in the MANDIPULSE_DATA_GOV_API_KEY environment variable and restart the app.',
+        apiKeyRequired: 'Official prices were not loaded; the clearly labeled demo data remains active. To load live AGMARKNET prices, get a data.gov.in API key, set MANDIPULSE_DATA_GOV_API_KEY in the terminal running MandiPulse, restart the server, and try again.',
         auditTitle: 'Data Ingestion, Unit Standardization & Cleaning Audit', simulatorTitle: 'Market & What-If Simulator',
         resetShocks: 'Reset Shocks', stateLabel: 'State / UT', districtLabel: 'District', commodityLabel: 'Commodity',
         horizonLabel: 'Forecast Horizon', modelLabel: 'Forecasting Model', batchLabel: 'Farmer Batch (Quintals)',
@@ -920,7 +976,26 @@
         surplusBadge: 'ಹೆಚ್ಚುವರಿ ಆಯ್ಕೆ', forecastStart: 'ಮುನ್ಸೂಚನೆ ಆರಂಭ →',
         observed: 'ಗಮನಿಸಿದ ಬೆಲೆ', baselineForecast: 'ಮೂಲ ಮುನ್ಸೂಚನೆ', whatIf: 'ಪರ್ಯಾಯ ಸನ್ನಿವೇಶ',
         loadingOverview: 'ಮಾರಾಟದ ಮುನ್ಸೂಚನೆ ಪಡೆಯಲು ರಾಜ್ಯ, ಜಿಲ್ಲೆ ಮತ್ತು ಬೆಳೆ ಆಯ್ಕೆಮಾಡಿ.',
-        languageEnglish: 'ಇಂಗ್ಲಿಷ್',
+        languageEnglish: 'ಇಂಗ್ಲಿಷ್', languageLabel: 'ಭಾಷೆ',
+        latestPricesTitle: 'ಇತ್ತೀಚಿನ ಮಾರುಕಟ್ಟೆ ಬೆಲೆಗಳು',
+        latestPricesLoading: 'ಇತ್ತೀಚಿನ ಬೆಲೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ...',
+        locationDirectoryNote: 'ಭಾರತದ ಎಲ್ಲಾ ರಾಜ್ಯಗಳು ಮತ್ತು ಜಿಲ್ಲೆಗಳ তালಿಕೆ ಇದೆ. ಆಯ್ಕೆ ಮಾಡಿದ ದತ್ತಾಂಶದಲ್ಲಿ ಲಭ್ಯವಿರುವ ಸ್ಥಳಗಳ ಬೆಲೆಗಳನ್ನು ಮಾತ್ರ ತೋರಿಸಲಾಗುತ್ತದೆ.',
+        latestPricesOfficial: 'ಅಧಿಕೃತ AGMARKNET ದೈನಂದಿನ ಮಾದರಿ ಬೆಲೆಗಳು. ಪುಟ ತೆರೆದಿರುವಾಗ ಪ್ರತಿ 24 ಗಂಟೆಗೆ ನವೀಕರಣ ಪರಿಶೀಲಿಸಲಾಗುತ್ತದೆ; ಈಗಲೇ ಪರಿಶೀಲಿಸಲು ಅಧಿಕೃತ ಬೆಲೆಗಳನ್ನು ನವೀಕರಿಸಿ.',
+        pricesLastChecked: 'ಕೊನೆಯ ಯಶಸ್ವಿ ಪರಿಶೀಲನೆ: {time}.',
+        latestPricesDemo: 'ಡೆಮೊ ಬೆಲೆಗಳು ಅಂದಾಜು ಮಾದರಿಯವು; ಇಂದಿನ ಮಾರುಕಟ್ಟೆ ಬೆಲೆಗಳಲ್ಲ. ನೈಜ ಬೆಲೆಗಳಿಗಾಗಿ data.gov.in API ಕೀ ಹೊಂದಿಸಿ ಅಧಿಕೃತ ಬೆಲೆಗಳನ್ನು ನವೀಕರಿಸಿ.',
+        latestPricesUpload: 'ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ ಕಡತದ ಬೆಲೆಗಳು; ನೇರ ದತ್ತಾಂಶವಲ್ಲ. ಪ್ರತಿ ಮಾರುಕಟ್ಟೆಯ ಕೊನೆಯ ವರದಿಯಾದ ದಿನಾಂಕವನ್ನು ತೋರಿಸಲಾಗಿದೆ.',
+        latestPricesEmpty: 'ನಿಮ್ಮ ಹುಡುಕಾಟಕ್ಕೆ ಬೆಲೆಗಳು ಹೊಂದಿಕೆಯಾಗಲಿಲ್ಲ.',
+        latestPricesCount: '{total} ಮಾರುಕಟ್ಟೆ ಬೆಲೆಗಳಲ್ಲಿ {start}–{end} ತೋರಿಸಲಾಗುತ್ತಿದೆ',
+        snapshotNotice: 'ಅಧಿಕೃತ ದೈನಂದಿನ snapshot ಲೋಡ್ ಆಗಿದೆ. ಮುನ್ಸೂಚನೆಗೆ ಕನಿಷ್ಠ 5 ದಿನಗಳ ಇತಿಹಾಸ ಬೇಕು; ಇಂದುದ ಮಾದರಿ ಬೆಲೆಯನ್ನು forecast ಇಲ್ಲದೆ ತೋರಿಸಲಾಗಿದೆ.',
+        snapshotOverview: '{market} ಮಾರುಕಟ್ಟೆಯ ಇಂದಿನ ಅಧಿಕೃತ {crop} ಮಾದರಿ ಬೆಲೆ ₹{price}/{unit}. ಈ ಸ್ಥಳಕ್ಕೆ ಐತಿಹಾಸಿಕ forecast ದತ್ತಾಂಶ ಲಭ್ಯವಿಲ್ಲ.',
+        snapshotAlert: 'ಅಧಿಕೃತ ದೈನಂದಿನ snapshot; forecast ಇತಿಹಾಸ ಲಭ್ಯವಿಲ್ಲ.',
+        snapshotRecommendation: 'ಈ ಆಯ್ಕೆಯಲ್ಲಿ ಲಭ್ಯವಿರುವ ಏಕೈಕ ಅಧಿಕೃತ ಮಾರುಕಟ್ಟೆ {market}. ಅದರ ಇತ್ತೀಚಿನ ಮಾದರಿ ಬೆಲೆ ₹{price}/{unit}; ಮಾರಾಟಕ್ಕೂ ಮೊದಲು ಸ್ಥಳೀಯ ಬೆಲೆ ಪರಿಶೀಲಿಸಿ.',
+        snapshotUncertainty: 'ಇದು ಇಂದಿನ ದೈನಂದಿನ snapshot, ಬಹು ದಿನಗಳ forecast ಅಲ್ಲ. ಈ ಬೆಳೆ ಮತ್ತು ಸ್ಥಳಕ್ಕೆ ಅಧಿಕೃತ ದತ್ತಾಂಶದಲ್ಲಿ 5 ದಿನಗಳಿಗಿಂತ ಕಡಿಮೆ ಇತಿಹಾಸವಿದೆ.',
+        searchPrices: 'ಮಾರುಕಟ್ಟೆ ಬೆಲೆಗಳನ್ನು ಹುಡುಕಿ',
+        searchPricesPlaceholder: 'ಬೆಳೆ, ಮಾರುಕಟ್ಟೆ, ಜಿಲ್ಲೆ ಅಥವಾ ರಾಜ್ಯ ಹುಡುಕಿ',
+        priceCrop: 'ಬೆಳೆ', priceMandi: 'ಮಾರುಕಟ್ಟೆ', priceLocation: 'ಜಿಲ್ಲೆ / ರಾಜ್ಯ',
+        priceModal: 'ಮಾದರಿ ಬೆಲೆ (₹/ಕ್ವಿಂಟಲ್)', priceDate: 'ವರದಿ ದಿನಾಂಕ',
+        previousPage: 'ಹಿಂದಿನದು', nextPage: 'ಮುಂದಿನದು',
         projectedArrival: 'ಅಂದಾಜು ಆಗಮನ', effectiveDemand: 'ಪರಿಣಾಮಕಾರಿ ಬೇಡಿಕೆ', sdRatio: 'ಪೂರೈಕೆ/ಬೇಡಿಕೆ',
         storageUse: 'ಅಂದಾಜು ಸಂಗ್ರಹ ಬಳಕೆ', wastageRisk: 'ಹಾಳಾಗುವ ಅಪಾಯ',
         dailyDemand: 'ದೈನಂದಿನ ಬೇಡಿಕೆ', storageCapacity: 'ಸಂಗ್ರಹ ಸಾಮರ್ಥ್ಯ', transportPerQtl: 'ಸಾರಿಗೆ ₹/ಕ್ವಿಂಟಲ್',
@@ -936,7 +1011,7 @@
         loadedOfficial: 'ಅಧಿಕೃತ ಮಾರುಕಟ್ಟೆ ಬೆಲೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗಿದೆ',
         transportDisclaimer: 'ಸಾರಿಗೆ ವೆಚ್ಚವು ಬದಲಾಯಿಸಬಹುದಾದ ಅಂದಾಜು; ಮಾರಾಟಕ್ಕೂ ಮೊದಲು ನೈಜ ಸಾಗಣೆ ದರ ಪರಿಶೀಲಿಸಿ.',
         overviewTransport: 'ಸಾರಿಗೆ ವೆಚ್ಚ',
-        apiKeyRequired: 'ಅಧಿಕೃತ ಬೆಲೆಗಳಿಗಾಗಿ MANDIPULSE_DATA_GOV_API_KEY ಪರಿಸರ ಚರದಲ್ಲಿ data.gov.in ಕೀಲಿಯನ್ನು ಹೊಂದಿಸಿ ಮತ್ತು ಅಪ್ಲಿಕೇಶನ್ ಮರುಪ್ರಾರಂಭಿಸಿ.',
+        apiKeyRequired: 'ಅಧಿಕೃತ ಬೆಲೆಗಳು ಲೋಡ್ ಆಗಿಲ್ಲ; ಸ್ಪಷ್ಟವಾಗಿ ಗುರುತಿಸಿದ ಡೆಮೊ ದತ್ತಾಂಶವೇ ಈಗಲೂ ಕಾಣುತ್ತದೆ. ನೇರ AGMARKNET ಬೆಲೆಗಳಿಗಾಗಿ data.gov.in API ಕೀ ಪಡೆದು, MandiPulse ಚಾಲನೆಯಲ್ಲಿರುವ ಟರ್ಮಿನಲ್‌ನಲ್ಲಿ MANDIPULSE_DATA_GOV_API_KEY ಹೊಂದಿಸಿ, ಸರ್ವರ್ ಮರುಪ್ರಾರಂಭಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
         auditTitle: 'ದತ್ತಾಂಶ ಸ್ವೀಕಾರ, ಘಟಕ ಪ್ರಮಾಣೀಕರಣ ಮತ್ತು ಶುದ್ಧೀಕರಣ ಪರಿಶೀಲನೆ',
         simulatorTitle: 'ಮಾರುಕಟ್ಟೆ ಮತ್ತು ಸನ್ನಿವೇಶ ಪರೀಕ್ಷೆ', resetShocks: 'ಬದಲಾವಣೆಗಳನ್ನು ಮರುಹೊಂದಿಸಿ',
         stateLabel: 'ರಾಜ್ಯ / ಕೇಂದ್ರಾಡಳಿತ ಪ್ರದೇಶ', districtLabel: 'ಜಿಲ್ಲೆ', commodityLabel: 'ಬೆಳೆ',
@@ -988,7 +1063,26 @@
         surplusBadge: 'अतिरिक्त योजना', forecastStart: 'पूर्वानुमान शुरू →',
         observed: 'दर्ज भाव', baselineForecast: 'मूल पूर्वानुमान', whatIf: 'वैकल्पिक परिदृश्य',
         loadingOverview: 'बिक्री का पूर्वानुमान पाने के लिए राज्य, ज़िला और फसल चुनें।',
-        languageEnglish: 'अंग्रेज़ी',
+        languageEnglish: 'अंग्रेज़ी', languageLabel: 'भाषा',
+        latestPricesTitle: 'मंडी के नवीनतम भाव',
+        latestPricesLoading: 'नवीनतम भाव लोड हो रहे हैं...',
+        locationDirectoryNote: 'भारत के सभी राज्य और ज़िले सूचीबद्ध हैं। भाव केवल चुने हुए डेटा स्रोत में उपलब्ध स्थानों के लिए दिखाए जाते हैं।',
+        latestPricesOfficial: 'आधिकारिक AGMARKNET दैनिक मॉडल भाव। पेज खुला रहने पर हर 24 घंटे में अपडेट जाँचे जाते हैं; अभी जाँचने के लिए सरकारी भाव अपडेट करें।',
+        pricesLastChecked: 'अंतिम सफल जाँच: {time}।',
+        latestPricesDemo: 'डेमो भाव अनुमानित हैं, आज के मंडी भाव नहीं। लाइव भाव पाने के लिए data.gov.in API कुंजी सेट करके सरकारी भाव अपडेट करें।',
+        latestPricesUpload: 'ये अपलोड की गई फ़ाइल के भाव हैं, लाइव डेटा नहीं। हर मंडी की नवीनतम रिपोर्ट तारीख दिखाई गई है।',
+        latestPricesEmpty: 'आपकी खोज से कोई भाव नहीं मिला।',
+        latestPricesCount: '{total} मंडी भावों में {start}–{end} दिख रहे हैं',
+        snapshotNotice: 'आधिकारिक दैनिक स्नैपशॉट लोड हो गया। पूर्वानुमान के लिए कम से कम 5 दिनों का इतिहास चाहिए; आज का मॉडल भाव बिना पूर्वानुमान के दिखाया गया है।',
+        snapshotOverview: '{market} मंडी में आज {crop} का आधिकारिक मॉडल भाव ₹{price}/{unit} है। इस स्थान के लिए ऐतिहासिक पूर्वानुमान डेटा उपलब्ध नहीं है।',
+        snapshotAlert: 'आधिकारिक दैनिक स्नैपशॉट; पूर्वानुमान इतिहास उपलब्ध नहीं।',
+        snapshotRecommendation: 'इस चयन में उपलब्ध एकमात्र आधिकारिक मंडी {market} है। उसका नवीनतम मॉडल भाव ₹{price}/{unit} है; बेचने से पहले स्थानीय भाव जाँचें।',
+        snapshotUncertainty: 'यह आज का दैनिक स्नैपशॉट है, बहु-दिवसीय पूर्वानुमान नहीं। इस फसल और स्थान के लिए आधिकारिक डेटा में 5 से कम तारीखें हैं।',
+        searchPrices: 'मंडी भाव खोजें',
+        searchPricesPlaceholder: 'फसल, मंडी, ज़िला या राज्य खोजें',
+        priceCrop: 'फसल', priceMandi: 'मंडी', priceLocation: 'ज़िला / राज्य',
+        priceModal: 'मॉडल भाव (₹/क्विंटल)', priceDate: 'रिपोर्ट की तारीख',
+        previousPage: 'पिछला', nextPage: 'अगला',
         projectedArrival: 'अनुमानित आवक', effectiveDemand: 'प्रभावी मांग', sdRatio: 'आपूर्ति/मांग',
         storageUse: 'अनुमानित भंडारण उपयोग', wastageRisk: 'खराबे का जोखिम',
         dailyDemand: 'दैनिक मांग', storageCapacity: 'भंडारण क्षमता', transportPerQtl: 'परिवहन ₹/क्विंटल',
@@ -1004,7 +1098,7 @@
         loadedOfficial: 'सरकारी मंडी भाव लोड हो गए',
         transportDisclaimer: 'परिवहन लागत अनुमान है; बेचने से पहले वास्तविक भाड़ा जाँचें।',
         overviewTransport: 'परिवहन लागत',
-        apiKeyRequired: 'सरकारी भाव पाने के लिए MANDIPULSE_DATA_GOV_API_KEY environment variable में data.gov.in की कुंजी सेट करके ऐप फिर शुरू करें।',
+        apiKeyRequired: 'सरकारी भाव लोड नहीं हुए; स्पष्ट रूप से डेमो डेटा ही दिख रहा है। लाइव AGMARKNET भावों के लिए data.gov.in API कुंजी लें, MandiPulse चल रहे टर्मिनल में MANDIPULSE_DATA_GOV_API_KEY सेट करें, सर्वर फिर शुरू करके दोबारा प्रयास करें।',
         auditTitle: 'डेटा प्राप्ति, इकाई मानकीकरण और सफाई जाँच',
         simulatorTitle: 'मंडी और परिदृश्य सिम्युलेटर', resetShocks: 'बदलाव रीसेट करें',
         stateLabel: 'राज्य / केंद्रशासित प्रदेश', districtLabel: 'ज़िला', commodityLabel: 'फसल',
@@ -1100,6 +1194,69 @@
       document.querySelectorAll('[data-i18n]').forEach(el => {
         el.textContent = translate(el.dataset.i18n);
       });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        el.placeholder = translate(el.dataset.i18nPlaceholder);
+      });
+    }
+
+    let LATEST_PRICE_QUOTES = [];
+    let LATEST_PRICE_SOURCE = 'demo';
+    let LATEST_PRICES_PAGE = 0;
+    const LATEST_PRICES_PAGE_SIZE = 50;
+    const OFFICIAL_REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1000;
+    let officialRefreshTimeout = null;
+    let officialRefreshInProgress = false;
+    let lastOfficialRefreshAt = null;
+
+    function renderLatestPrices() {
+      const query = document.getElementById('latestPriceSearch').value.trim().toLocaleLowerCase();
+      const filtered = LATEST_PRICE_QUOTES.filter(quote => {
+        const searchable = [
+          quote.commodity,
+          cropLabel(quote.commodity),
+          quote.market,
+          quote.district,
+          quote.state,
+        ].join(' ').toLocaleLowerCase();
+        return searchable.includes(query);
+      });
+      const pageCount = Math.max(1, Math.ceil(filtered.length / LATEST_PRICES_PAGE_SIZE));
+      LATEST_PRICES_PAGE = Math.min(LATEST_PRICES_PAGE, pageCount - 1);
+      const startIndex = LATEST_PRICES_PAGE * LATEST_PRICES_PAGE_SIZE;
+      const visibleQuotes = filtered.slice(startIndex, startIndex + LATEST_PRICES_PAGE_SIZE);
+      const locale = LANGUAGE_LOCALES[CURRENT_LANGUAGE];
+
+      document.getElementById('latestPricesNote').textContent = translate({
+        official: 'latestPricesOfficial',
+        upload: 'latestPricesUpload',
+        demo: 'latestPricesDemo',
+      }[LATEST_PRICE_SOURCE]);
+      if (LATEST_PRICE_SOURCE === 'official' && lastOfficialRefreshAt) {
+        const checkedAt = new Date(lastOfficialRefreshAt).toLocaleString(locale);
+        document.getElementById('latestPricesNote').textContent += ` ${translate('pricesLastChecked').replace('{time}', checkedAt)}`;
+      }
+      document.getElementById('latestPricesBody').innerHTML = visibleQuotes.length
+        ? visibleQuotes.map(quote => {
+          const location = [quote.district, quote.state].filter(Boolean).map(escapeHtml).join(' / ') || '—';
+          const reportedDate = new Date(`${quote.date}T12:00:00`).toLocaleDateString(locale);
+          const price = Number(quote.price).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          return `<tr>
+            <td class="py-2 pr-3 font-semibold text-slate-800">${escapeHtml(cropLabel(quote.commodity))}</td>
+            <td class="py-2 px-3 text-slate-700">${escapeHtml(quote.market)}</td>
+            <td class="py-2 px-3 text-slate-500">${location}</td>
+            <td class="py-2 px-3 text-right font-bold text-emerald-800">₹${price}</td>
+            <td class="py-2 pl-3 text-right text-slate-500">${escapeHtml(reportedDate)}</td>
+          </tr>`;
+        }).join('')
+        : `<tr><td colspan="5" class="py-5 text-center text-slate-500">${translate('latestPricesEmpty')}</td></tr>`;
+      const rangeStart = filtered.length ? startIndex + 1 : 0;
+      const rangeEnd = Math.min(startIndex + LATEST_PRICES_PAGE_SIZE, filtered.length);
+      document.getElementById('latestPricesCount').textContent = translate('latestPricesCount')
+        .replace('{start}', rangeStart.toLocaleString(locale))
+        .replace('{end}', rangeEnd.toLocaleString(locale))
+        .replace('{total}', filtered.length.toLocaleString(locale));
+      document.getElementById('latestPricesPrev').disabled = LATEST_PRICES_PAGE === 0;
+      document.getElementById('latestPricesNext').disabled = LATEST_PRICES_PAGE >= pageCount - 1;
     }
 
     function setLanguage(language) {
@@ -1117,6 +1274,10 @@
       }
       if (META.source_name && META.cleaning_report) {
         renderCleaningReport(META.source_name, META.cleaning_report);
+      }
+      renderLatestPrices();
+      if (activeBannerTranslationKey && !document.getElementById('alertBanner').classList.contains('hidden')) {
+        showBanner(translate(activeBannerTranslationKey), false, true, activeBannerTranslationKey);
       }
       if (LAST_ANALYSIS) renderDashboard(LAST_ANALYSIS);
       if (!LAST_ANALYSIS) document.getElementById('aiSellOverview').textContent = translate('loadingOverview');
@@ -1157,14 +1318,26 @@
     };
     Chart.register(forecastDividerPlugin);
 
-    function showBanner(msg, isError = false) {
+    let activeBannerTranslationKey = null;
+    let bannerTimeout = null;
+
+    function showBanner(msg, isError = false, isInfo = false, translationKey = null) {
       const el = document.getElementById('alertBanner');
+      if (bannerTimeout) clearTimeout(bannerTimeout);
+      activeBannerTranslationKey = translationKey;
       el.textContent = msg;
+      el.setAttribute('role', isError ? 'alert' : 'status');
       el.className = isError
         ? 'p-3 rounded-lg border text-sm bg-rose-50 border-rose-200 text-rose-800'
-        : 'p-3 rounded-lg border text-sm bg-emerald-50 border-emerald-200 text-emerald-800';
+        : isInfo
+          ? 'p-3 rounded-lg border text-sm bg-amber-50 border-amber-200 text-amber-900'
+          : 'p-3 rounded-lg border text-sm bg-emerald-50 border-emerald-200 text-emerald-800';
       el.classList.remove('hidden');
-      setTimeout(() => el.classList.add('hidden'), 5000);
+      bannerTimeout = setTimeout(() => {
+        el.classList.add('hidden');
+        activeBannerTranslationKey = null;
+        bannerTimeout = null;
+      }, 5000);
     }
 
     function updateSliderLabels() {
@@ -1266,25 +1439,46 @@
 
     function initFromDataset(data) {
       META = data;
+      LATEST_PRICE_QUOTES = (data.cleaning_report && data.cleaning_report.latest_prices) || [];
+      LATEST_PRICE_SOURCE = ['official', 'upload'].includes(data.source_type) ? data.source_type : 'demo';
+      LATEST_PRICES_PAGE = 0;
+      if (LATEST_PRICE_SOURCE === 'official') {
+        lastOfficialRefreshAt = Date.now();
+        scheduleOfficialDataRefresh();
+      } else {
+        lastOfficialRefreshAt = null;
+        if (officialRefreshTimeout) clearTimeout(officialRefreshTimeout);
+        officialRefreshTimeout = null;
+      }
       MARKET_CONFIGS = JSON.parse(JSON.stringify(data.default_market_configs));
       renderCommodityOptions();
+      renderLatestPrices();
       const isDemo = String(data.source_name || '').includes('Karnataka_AgriMandi');
       const defaultSelection = isDemo ? null : data.default_selection;
+      const firstOfficialQuote = !isDemo && LATEST_PRICE_QUOTES.length
+        ? LATEST_PRICE_QUOTES[0]
+        : null;
       const stateSelect = document.getElementById('stateSelect');
       stateSelect.innerHTML = '';
       stateSelect.add(new Option(translate('allStates'), ''));
       (data.states || []).forEach(state => stateSelect.add(new Option(state, state)));
       const preferredState = (defaultSelection && defaultSelection.state)
+        || (firstOfficialQuote && firstOfficialQuote.state)
         || ((data.states || []).includes('Karnataka') ? 'Karnataka' : ((data.states || [])[0] || ''));
       stateSelect.value = preferredState;
       updateDistrictOptions();
       if (!isDemo) {
         const districts = data.districts_by_state[preferredState] || [];
         document.getElementById('districtSelect').value =
-          (defaultSelection && defaultSelection.district) || districts[0] || '';
+          (defaultSelection && defaultSelection.district)
+          || (firstOfficialQuote && firstOfficialQuote.district)
+          || districts[0]
+          || '';
       }
-      if (defaultSelection && (data.commodities || []).includes(defaultSelection.commodity)) {
-        document.getElementById('commoditySelect').value = defaultSelection.commodity;
+      const preferredCommodity = (defaultSelection && defaultSelection.commodity)
+        || (firstOfficialQuote && firstOfficialQuote.commodity);
+      if (preferredCommodity && (data.commodities || []).includes(preferredCommodity)) {
+        document.getElementById('commoditySelect').value = preferredCommodity;
       }
       ACTIVE_CHART_MARKET = data.markets[0];
       renderCleaningReport(data.source_name, data.cleaning_report);
@@ -1297,6 +1491,114 @@
       sel.innerHTML = '';
       (META.commodities || []).forEach(c => sel.add(new Option(cropLabel(c), c)));
       if ((META.commodities || []).includes(selectedCommodity)) sel.value = selectedCommodity;
+    }
+
+    function renderOfficialSnapshot() {
+      const commodity = document.getElementById('commoditySelect').value;
+      const state = document.getElementById('stateSelect').value;
+      const district = document.getElementById('districtSelect').value;
+      const quote = LATEST_PRICE_QUOTES.find(item =>
+        item.commodity === commodity
+        && (!state || item.state === state)
+        && (!district || item.district === district)
+      );
+      if (!quote) return false;
+
+      const locale = LANGUAGE_LOCALES[CURRENT_LANGUAGE];
+      const price = Number(quote.price);
+      const observedDate = new Date(`${quote.date}T12:00:00`);
+      const horizon = parseInt(document.getElementById('horizonSelect').value, 10) || 7;
+      const forecastDates = Array.from({ length: horizon }, (_, index) => {
+        const date = new Date(observedDate);
+        date.setDate(date.getDate() + index + 1);
+        return date.toISOString().slice(0, 10);
+      });
+      const formattedPrice = price.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const snapshot = {
+        commodity,
+        state,
+        district,
+        horizon,
+        arrival_data_available: false,
+        batch_qty_qtl: parseFloat(document.getElementById('batchQty').value) || 100,
+        elasticity_multiplier: 1,
+        avg_skill_vs_naive_pct: 0,
+        recommended_market: quote.market,
+        recommended_sell_date: quote.date,
+        recommended_sell_price: price,
+        advantage_over_second_inr: 0,
+        limited_history: true,
+        market_results: {
+          [quote.market]: {
+            selected_model: 'naive',
+            leaderboard: {
+              naive: { mae: 0, rmse: 0, mape: 0, skill_vs_naive_pct: 0 },
+            },
+            observed_dates: [quote.date],
+            observed_prices: [price],
+            observed_arrivals: [],
+            forecast_dates: forecastDates,
+            forecast_prices: Array(horizon).fill(price),
+            ci_lower: Array(horizon).fill(price),
+            ci_upper: Array(horizon).fill(price),
+            baseline_daily_arrival: 0,
+            latest_observed_price: price,
+            test_window_days: 0,
+            simulated_prices: Array(horizon).fill(price),
+            avg_forecast_price: price,
+            avg_simulated_price: price,
+            mismatch: {
+              status: 'ARRIVAL VOLUME DATA UNAVAILABLE',
+              severity: 'ok',
+              proj_daily_arrival_qtl: null,
+              eff_daily_demand_qtl: null,
+              sd_ratio: null,
+              storage_utilization_pct: null,
+              storage_capacity_qtl: null,
+              wastage_risk_pct: null,
+            },
+          },
+        },
+        market_rankings: [{
+          market: quote.market,
+          avg_sim_price: price,
+          gross_revenue: 0,
+          transport_cost: 0,
+          spoilage_cost: 0,
+          net_revenue: 0,
+          net_price_per_qtl: price,
+          mismatch_status: 'ARRIVAL VOLUME DATA UNAVAILABLE',
+          severity: 'ok',
+          rank: 1,
+        }],
+        redistribution_plan: [],
+        explainability: {
+          recommendation_reason: translate('snapshotRecommendation')
+            .replace('{market}', quote.market)
+            .replace('{price}', formattedPrice)
+            .replace('{unit}', translate('unitQuintal')),
+          uncertainty_note: translate('snapshotUncertainty'),
+        },
+      };
+
+      LAST_ANALYSIS = snapshot;
+      ACTIVE_CHART_MARKET = quote.market;
+      MARKET_CONFIGS[quote.market] = {
+        demand_qtl: 0,
+        storage_capacity_qtl: 0,
+        transport_cost_per_qtl: 0,
+      };
+      renderDashboard(snapshot);
+      document.getElementById('aiSellOverview').textContent = translate('snapshotOverview')
+        .replace('{crop}', cropLabel(commodity))
+        .replace('{market}', quote.market)
+        .replace('{price}', formattedPrice)
+        .replace('{unit}', translate('unitQuintal'));
+      document.getElementById('kpiAlertSub').textContent = translate('snapshotAlert');
+      document.getElementById('dataCaveat').textContent = translate('snapshotNotice');
+      document.getElementById('uncertaintyNote').textContent = translate('snapshotUncertainty');
+      showBanner(translate('snapshotNotice'), false, true);
+      return true;
     }
 
     function updateDistrictOptions(preserveSelection = false) {
@@ -1321,17 +1623,51 @@
       }
     }
 
-    async function refreshOfficialData() {
+    function scheduleOfficialDataRefresh() {
+      if (officialRefreshTimeout) clearTimeout(officialRefreshTimeout);
+      if (LATEST_PRICE_SOURCE !== 'official') return;
+      officialRefreshTimeout = setTimeout(() => refreshOfficialData(true), OFFICIAL_REFRESH_INTERVAL_MS);
+    }
+
+    async function refreshOfficialData(isAutomatic = false) {
+      if (officialRefreshInProgress) return;
+      officialRefreshInProgress = true;
+      const refreshButton = document.getElementById('refreshOfficialButton');
+      refreshButton.disabled = true;
       try {
         const res = await fetch('/api/official-data');
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || 'Official mandi data could not be loaded.');
         initFromDataset(data);
-        showBanner(`Loaded ${data.cleaning_report.cleaned_rows.toLocaleString()} official price records across ${data.markets.length} mandis.`);
+        if (!isAutomatic) {
+          showBanner(`Loaded ${data.cleaning_report.cleaned_rows.toLocaleString()} official price records across ${data.markets.length} mandis.`);
+        }
       } catch (e) {
         const message = e.message || 'Official mandi data could not be loaded.';
-        showBanner(message.includes('MANDIPULSE_DATA_GOV_API_KEY') ? translate('apiKeyRequired') : message, true);
+        if (message.includes('MANDIPULSE_DATA_GOV_API_KEY')) {
+          showBanner(translate('apiKeyRequired'), false, true, 'apiKeyRequired');
+        } else {
+          showBanner(message, true);
+        }
+      } finally {
+        officialRefreshInProgress = false;
+        refreshButton.disabled = false;
       }
+    }
+
+    async function loadInitialPriceData() {
+      try {
+        const res = await fetch('/api/official-data/status');
+        const status = await res.json();
+        if (!res.ok) throw new Error(status.detail || 'Could not check official price-feed availability.');
+        if (status.configured) {
+          await refreshOfficialData(true);
+          if (LATEST_PRICE_SOURCE === 'official') return;
+        }
+      } catch (e) {
+        showBanner(e.message || 'Could not check official price-feed availability.', true);
+      }
+      await loadDemo();
     }
 
     async function uploadCSV(event) {
@@ -1359,6 +1695,16 @@
 
     async function runAnalysis() {
       if (!META.commodities.length) return;
+      const dateRange = META.cleaning_report && META.cleaning_report.date_range;
+      const [rangeStart, rangeEnd] = dateRange ? dateRange.split(' to ') : [];
+      if (
+        LATEST_PRICE_SOURCE === 'official'
+        && rangeStart
+        && rangeStart === rangeEnd
+        && renderOfficialSnapshot()
+      ) {
+        return;
+      }
       const payload = {
         commodity: document.getElementById('commoditySelect').value,
         state: document.getElementById('stateSelect').value || null,
@@ -1381,6 +1727,7 @@
         const data = await res.json();
         if (!res.ok) {
           if (res.status === 404 || res.status === 422) {
+            if (LATEST_PRICE_SOURCE === 'official' && renderOfficialSnapshot()) return;
             document.getElementById('aiSellOverview').textContent = translate('stateDistrictError');
           }
           throw new Error(data.detail || 'Analysis error');
@@ -1795,9 +2142,31 @@
 
     // Boot
     initScrollEffects();
+    document.getElementById('latestPriceSearch').addEventListener('input', () => {
+      LATEST_PRICES_PAGE = 0;
+      renderLatestPrices();
+    });
+    document.getElementById('latestPricesPrev').addEventListener('click', () => {
+      LATEST_PRICES_PAGE = Math.max(0, LATEST_PRICES_PAGE - 1);
+      renderLatestPrices();
+    });
+    document.getElementById('latestPricesNext').addEventListener('click', () => {
+      LATEST_PRICES_PAGE += 1;
+      renderLatestPrices();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (
+        document.visibilityState === 'visible'
+        && LATEST_PRICE_SOURCE === 'official'
+        && lastOfficialRefreshAt
+        && Date.now() - lastOfficialRefreshAt >= OFFICIAL_REFRESH_INTERVAL_MS
+      ) {
+        refreshOfficialData(true);
+      }
+    });
     setLanguage(document.getElementById('languageSelect').value);
     updateSliderLabels();
-    loadDemo();
+    loadInitialPriceData();
   </script>
 </body>
 </html>
